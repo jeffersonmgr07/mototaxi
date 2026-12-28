@@ -1,9 +1,24 @@
 begin;
-insert into auth.users(id,raw_user_meta_data) values
- ('00000000-0000-4000-8000-000000000001','{"role":"admin"}'),
- ('00000000-0000-4000-8000-000000000002','{}'),
- ('00000000-0000-4000-8000-000000000003','{}');
+do $$ begin
+ begin insert into auth.users(id) values(gen_random_uuid()); raise exception 'phone missing';
+ exception when check_violation then null; end;
+end $$;
+insert into auth.users(id,phone,phone_confirmed_at,raw_user_meta_data) values
+ ('00000000-0000-4000-8000-000000000001','51900000001',now(),'{"role":"admin"}'),
+ ('00000000-0000-4000-8000-000000000002','51900000002',now(),'{}'),
+ ('00000000-0000-4000-8000-000000000003','51900000003',now(),'{}');
 insert into moto.testers select user_id from public.profiles where user_id::text like '00000000-0000-4000-8000-00000000000_';
+update auth.users set phone_confirmed_at=null where id='00000000-0000-4000-8000-000000000001';
+set local role authenticated;
+do $$ begin
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+ begin perform public.mototaxi('view'); raise exception 'unverified user';
+ exception when insufficient_privilege then if sqlerrm<>'Celular sin verificar' then raise; end if; end;
+ begin perform moto.pilot_internal('view',null,'',''); raise exception 'bypass';
+ exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+update auth.users set phone_confirmed_at=now() where id='00000000-0000-4000-8000-000000000001';
 set local role authenticated;
 do $$
 declare
