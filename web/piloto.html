@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es-PE">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#19251f">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg">
+<title>Mototaxi · Pruebas en Pachacámac</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f3;color:#19251f;font:16px/1.45 system-ui}
+main,header{max-width:490px;margin:auto;padding:18px}header,.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+a{color:#17694a}header b{font-size:22px;letter-spacing:-1px}header b:before{content:"";display:inline-block;width:20px;height:16px;background:#f5bd27;border-radius:8px 8px 4px 4px;margin-right:7px;border-bottom:4px solid}
+h1{font-size:32px;line-height:1.1;letter-spacing:-1px;margin:6px 0 12px}h2{font-size:19px;margin:0 0 10px}
+small,p{color:#52665a}small{font-weight:650}section,details{padding:19px;border:1px solid #dfe5df;background:white;border-radius:18px;margin:14px 0}
+button,input{font:inherit;border-radius:11px;width:100%;padding:12px;margin:6px 0;border:1px solid #bfcbc3;min-width:0}
+button{background:#f5bd27;border:0;font-weight:700;cursor:pointer;color:inherit}
+button.alt{background:#eaf3ec;color:#17694a}button:disabled{opacity:.55}label{display:block;font-size:14px;margin-top:9px}input{font-size:16px}
+summary{cursor:pointer;font-weight:650}#msg{color:#8b381b}#pin{font-size:24px;letter-spacing:3px}#balance{background:#19251f;color:white;border-radius:14px;padding:16px}
+#balance b{display:block;color:#f5bd27;font-size:28px}#balance small{color:#dae7dc}#route{overflow-wrap:anywhere}#code{font-size:13px}
+</style>
+<header><b>Mototaxi</b><a href="./index.html">Demo local</a></header>
+<main>
+<small>PACHACÁMAC · PRUEBA CERRADA</small>
+<h1>Tu viaje de prueba</h1>
+<p>Solo cuentas de prueba. Usa lugares y placas ficticios. No se despachan vehículos ni se mueve dinero.</p>
+<div role="status" id="msg"></div>
+<section id="login"><h2>Acceso por correo</h2>
+<form id="auth"><label>Correo de prueba<input type="email" id="email" autocomplete="username" required></label>
+<label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label>
+<button value="login">Ingresar</button><button class="alt" value="signup">Crear cuenta de prueba</button></form>
+</section>
+<div id="account" hidden>
+<div class="line"><strong id="name"></strong><a href="#" id="logout">Salir</a></div>
+<div id="panel" hidden>
+<div id="balance" hidden>Disponible para comisiones<b id="available"></b><small id="held"></small></div>
+<section id="active" hidden>
+<h2 id="status"></h2><p id="route"></p><strong id="pin"></strong>
+<label id="share">Código para el conductor<input readonly id="code"></label>
+<label id="check">PIN del pasajero<input id="passcode" inputmode="numeric" maxlength="6"></label>
+<button data-action="arrive">Marcar llegada</button><button data-action="start">Validar PIN e iniciar</button>
+<button data-action="finish">Terminar viaje</button><button data-action="cancel" class="alt">Cancelar viaje</button>
+</section>
+<section id="request"><h2>Solicitar como pasajero</h2>
+<form id="routeForm"><label>Recojo<input id="pickup" required minlength="3" maxlength="100" placeholder="Paradero Central"></label>
+<label>Destino<input id="destination" required minlength="3" maxlength="100" placeholder="Mercado"></label>
+<button>Solicitar por S/ 3,00</button></form></section>
+<details id="driver"><summary>Conducir en la prueba</summary>
+<p id="application"></p><form id="apply"><label>Placa ficticia<input required id="plate" pattern="[A-Za-z0-9\\-]{5,10}" placeholder="TEST01"></label><button>Enviar solicitud</button></form>
+<form id="accept"><label>Código del viaje<input id="ride" required></label><p>Tarifa S/ 3,00 · Comisión S/ 0,30 · Neto S/ 2,70</p><button>Aceptar viaje</button></form>
+</details></div>
+<button class="alt" id="refresh">Actualizar estado</button>
+</div>
+</main><script type="module" src="./piloto.js"></script></html>

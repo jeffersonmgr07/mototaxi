@@ -1,0 +1,4 @@
+# Pruebas
+Con Node 22 ejecutar `npm ci --ignore-scripts && npm test`. PGlite emula auth.users y auth.uid(). tests/pilot.sql se ejecuta también en PostgreSQL de ensayo con roles de Supabase, dentro de BEGIN y ROLLBACK. Ejecutar todo el archivo, nunca partes. Reservar los UUID ficticios indicados para la prueba.
+Esperado: un bono, dos retenciones, una comisión y una liberación. Verifica aislamiento de perfiles, denegación de privilegios, identidad duplicada, PIN incorrecto, cierre repetido y segunda cancelación.
+En dos navegadores con cuentas habilitadas según DATABASE.md solicitar, copiar código, aceptar, marcar llegada, actualizar pasajero, introducir PIN en conductor, terminar y actualizar. Comprobar S/ 9,70. Aún faltan carreras concurrentes, latencia, confirmación real, recuperación y dispositivos físicos.

@@ -1,0 +1,2 @@
+# Reglas
+Piloto de tarifa fija S/ 3. Comisión de 1000 puntos básicos redondeada al céntimo más próximo, mitad hacia arriba. Un solo bono promocional de 1000 céntimos por referencia verificada. Sin retiros. Se retienen 30 al aceptar, se liberan al cancelar antes del inicio o se consumen al completar. Neto teórico S/ 2,70. El bono consumido no representa entrada de efectivo. Recargas desde S/ 10 y saldo pagado quedan pendientes.

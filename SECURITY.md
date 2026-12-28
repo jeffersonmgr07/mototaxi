@@ -1,0 +1,3 @@
+# Seguridad del piloto
+Solo la clave publicable llega al cliente. Permisos por columna y RLS protegen perfiles. No usar metadatos de registro como autorización. Ni el rol ni el bono se otorgan desde el navegador. El alta por correo sigue abierta, el acceso al piloto está restringido. No ingresar datos reales.
+El PIN de prueba se guarda en una tabla privada y admite cinco intentos. Para producción implementar caducidad, protección adicional del PIN, límites de frecuencia, verificación documental y controles de operador con trazabilidad personal. Revisar el registro de eventos y probar recuperación antes de habilitar servicio.

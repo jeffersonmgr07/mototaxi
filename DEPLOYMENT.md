@@ -1,0 +1,2 @@
+# Despliegue de desarrollo
+Cloudflare Pages, rama main, sin compilación, salida web. Proteger la vista de prueba antes de distribuirla. Configurar Site URL y redirecciones permitidas de Supabase Auth al dominio autorizado. Comprobar confirmación y acceso con dos correos controlados. Incrementar la versión de sw.js al modificar los archivos almacenados. Probar HTTPS, instalación y actualización en móvil. No almacenar respuestas de la API en caché.

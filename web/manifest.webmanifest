@@ -1,0 +1,6 @@
+{
+ "name":"Mototaxi · Prueba cerrada","short_name":"Mototaxi","lang":"es-PE",
+ "start_url":"./piloto.html","scope":"./","display":"standalone",
+ "theme_color":"#19251f","background_color":"#f5f6f3",
+ "icons":[{"src":"./icon.svg","type":"image/svg+xml","sizes":"any"}]
+}
