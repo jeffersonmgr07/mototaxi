@@ -1,6 +1,13 @@
 {
-  "name":"mototaxi","private":true,"scripts":{"test":"node --check web/piloto.js && node tests/run.mjs"},
+  "name": "mototaxi",
+  "private": true,
+  "scripts": {
+    "test": "npm run build && node --check web/piloto.js && node tests/run.mjs",
+    "build": "esbuild src/auth.js --bundle --format=esm --target=es2020 --minify --outfile=web/session.js"
+  },
   "dependencies": {
-    "@electric-sql/pglite": "^0.6.4"
+    "@electric-sql/pglite": "^0.6.4",
+    "@supabase/auth-js": "2.121.0",
+    "esbuild": "0.28.2"
   }
 }

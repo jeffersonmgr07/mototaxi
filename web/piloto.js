@@ -1,3 +1,4 @@
+import {auth,checked,callback,options,native,settings,call,bindProfile,renderAccount,doLogin} from './session.js'
 // Publishable browser credential only. RLS and the server allowlist govern access.
 const url='https://efoymqtsceiouueiezxa.supabase.co', apikey='sb_publishable_P96cZewSRxDw_L03wEE13g_yp4Jy8AS'
 const el=id=>document.getElementById(id)
@@ -5,7 +6,7 @@ let token='', trip=null, busy=false
 const money=n=>(n/100).toLocaleString('es-PE',{style:'currency',currency:'PEN'})
 async function api(path,body){
  const headers={apikey,'Content-Type':'application/json'}
- if(token) headers.Authorization='Bearer '+token
+ if(token) headers.Authorization='Bearer '+checked(await auth.getSession()).session?.access_token
  const response=await fetch(url+path,{method:body?'POST':'GET',headers,body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout?.(15000)})
  const data=await response.json().catch(()=>null)
  if(!response.ok){
@@ -19,7 +20,7 @@ async function api(path,body){
 }
 function reset(){
  token=''; trip=null
- el('login').hidden=el('try').hidden=false;step(false); el('account').hidden=el('panel').hidden=true
+ el('login').hidden=el('try').hidden=false;step(false); el('account').hidden=el('panel').hidden=true;el('queue').replaceChildren();el('fields').replaceChildren()
  for(const id of ['pin','route','name','msg','available','held']) el(id).textContent=''
  document.querySelectorAll('input').forEach(i=>i.value='')
 }
@@ -56,11 +57,11 @@ async function update(action='view',a='',b='',id=trip){
  el('balance').hidden=s.application!=='approved'
  el('available').textContent=money(s.available)
  el('held').textContent='Promocional '+money(s.promo)+' · Retenido '+money(s.held)
- el('apply').hidden=!!s.application
+ el('apply').hidden=true
  el('accept').hidden=s.application!=='approved'
  el('application').textContent=({submitted:'En revisión. Bono pendiente de aprobación.',approved:'Conductor de prueba aprobado.',suspended:'Cuenta suspendida.',rejected:'Solicitud rechazada.'})[s.application]||'Requiere aprobación del operador.'
 }
-const native=location.hostname==='appassets.androidplatform.net'
+
 let driving=false,waiting=false,again=0,phone=''
 function role(driver){
  driving=driver
@@ -80,38 +81,44 @@ function step(sent){
  el('cell').disabled=el('number').hidden=sent
  el('otp').required=sent
  el('otp').value=''
- el('hint').textContent=sent?'Ingresa los 6 dígitos enviados al celular terminado en '+phone.slice(-3)+'.':'Ingresa o crea tu cuenta con tu celular.'
+ if(options.sms)el('hint').textContent=sent?'Ingresa los 6 dígitos enviados al celular terminado en '+phone.slice(-3)+'.':'Ingresa o crea tu cuenta con tu celular.'
  el('send').textContent=sent?'Verificar código':'Recibir código por SMS'
 }
 el('change').onclick=()=>{step(false);el('msg').textContent=''}
-el('auth').onsubmit=e=>{
- e.preventDefault()
- run(async()=>{
-  if(!waiting){
-   if(Date.now()<again)return 'Espera '+Math.ceil((again-Date.now())/1000)+' segundos para reenviar.'
-   phone='+51'+el('cell').value
-   const settings=await api('/auth/v1/settings')
-   if(!settings?.external?.phone)return 'El SMS aún no está habilitado. Puedes explorar la demo sin registrarte.'
-   again=Date.now()+60000
-   await api('/auth/v1/otp',{phone,create_user:true,channel:'sms'})
-   step(true);el('otp').focus();return
-  }
-  const data=await api('/auth/v1/verify',{phone,token:el('otp').value,type:'sms'})
-  if(!data?.access_token||!data.user?.phone_confirmed_at)throw Error('Falta confirmar el celular.')
-  token=data.access_token
-  el('login').hidden=el('try').hidden=true;el('account').hidden=false
-  el('driver').open=driving
-  const [profile]=await api('/rest/v1/profiles?select=display_name')
-  el('name').textContent=profile.display_name
-  return update()
- })
+async function openAccount(){
+ const session=checked(await auth.getSession()).session
+ el('loading').hidden=true
+ if(!session){reset();return}
+ token=session.access_token
+ el('login').hidden=el('try').hidden=true
+ el('account').hidden=false
+ el('driver').open=driving
+ el('panel').hidden=true
+ if(await renderAccount(driving))return update()
 }
-el('logout').onclick=e=>{e.preventDefault();run(async()=>{try{await api('/auth/v1/logout?scope=local',{})}finally{reset()}})}
-el('refresh').onclick=()=>run(()=>update())
+const act=task=>run(task)
+bindProfile(act,openAccount)
+doLogin(act,openAccount)
+el('refresh').onclick=()=>run(openAccount)
 for(const [form,task] of Object.entries({
  routeForm:()=>update('request',el('pickup').value,el('destination').value,null),
- apply:()=>update('apply',el('plate').value),
+
  accept:()=>update('accept','','',el('ride').value.trim())
 }))el(form).onsubmit=e=>{e.preventDefault();run(task)}
 document.querySelectorAll('[data-action]').forEach(btn=>btn.onclick=()=>run(()=>update(btn.dataset.action,el('passcode').value)))
+auth.onAuthStateChange((event,session)=>{
+ if(event==='SIGNED_OUT'){reset();location.replace(location.pathname+location.search)}
+ if(event==='PASSWORD_RECOVERY') el('newPassword').hidden=false
+ if(session)token=session.access_token
+})
+run(async()=>{
+ try{
+  checked(await auth.initialize())
+  await openAccount()
+  if(location.search.includes('error='))return 'Acceso cancelado. Vuelve a intentarlo.'
+ }finally{
+  el('loading').hidden=true
+  if(el('account').hidden)el('login').hidden=false
+ }
+})
 if(!native && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{})

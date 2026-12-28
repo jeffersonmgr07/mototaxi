@@ -32,15 +32,25 @@ header b:before{background:url(icon.svg) center/cover;width:29px;height:29px;bor
 #demo{background:#18583f;text-decoration:none;color:white;text-align:center;display:block;border-radius:11px;padding:13px;font-weight:650;margin:8px 0 12px}
 #downloads{display:flex;justify-content:space-around;gap:8px;text-align:center;font-size:14px;font-weight:650}#downloads[hidden]{display:none}
 footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-top:12px}footer small{display:block;margin-bottom:9px;letter-spacing:.6px}
+#msg{overflow-wrap:anywhere}#queue button{padding:8px;font-size:14px}#queue details{padding:10px}input[type=file]{font-size:14px}#security button{font-size:14px}#credentials{margin-top:12px}#mail{margin:8px 0}#loading{text-align:center}#google{min-height:52px}#notice{font-size:14px}#queue{overflow-wrap:anywhere}
 </style>
 <header><b>Mototaxi</b><small>Pachacámac · Piloto</small></header>
 <main>
-<section id="login">
+<p id="loading">Restaurando sesión…</p><section id="login" hidden>
 <img id="scene" src="valle.svg" alt="Mototaxi amarilla en el valle de Pachacámac">
 <div id="tabs"><button id="passenger">Soy pasajero</button><button id="driverTab">Soy conductor</button></div>
 <h1 id="intro">¿A dónde vamos?</h1>
-<p id="hint">Ingresa o crea tu cuenta con tu celular.</p>
-<form id="auth">
+<p id="hint">Usa Google o tu correo. Agrega tu celular al completar el perfil.</p>
+<button id="google">Continuar con Google</button>
+<button id="keyLogin" hidden class="alt">Usar una llave de acceso</button>
+<details id="mail"><summary>Continuar con correo</summary>
+<form id="credentials">
+<label>Correo<input type="email" autocomplete="email" id="email" required maxlength="254"></label>
+<label>Contraseña<input id="password" type="password" autocomplete="current-password" required maxlength="100"></label>
+<button value="enter">Ingresar</button><button class="alt" value="register">Crear cuenta</button>
+<button type="button" class="alt" id="forgot">Recuperar contraseña</button>
+</form></details>
+<form id="auth" hidden>
 <div id="number"><label for="cell">Número de celular</label><div id="phone"><span>🇵🇪 +51</span><input id="cell" type="tel" autocomplete="tel-national" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9" placeholder="987654321" required></div></div>
 <label id="challenge" hidden>Código del SMS<input autocomplete="one-time-code" inputmode="numeric" id="otp" pattern="[0-9]{6}" maxlength="6" disabled></label>
 <button id="send">Recibir código por SMS</button>
@@ -50,10 +60,29 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <div role="status" id="msg"></div>
 <div id="try"><a id="demo" href="./demo.html#passenger">Probar como pasajero →</a>
 <small>Demo sin SMS · Viajes y saldos simulados</small>
-<footer id="footer"><small>DESCARGAR PARA ANDROID · V0.3</small>
-<div id="downloads"><a href="https://github.com/jeffersonmgr07/mototaxi/releases/download/piloto-v0.3/Mototaxi-Pasajero.apk">↓ APK Pasajero</a><a href="https://github.com/jeffersonmgr07/mototaxi/releases/download/piloto-v0.3/Mototaxi-Conductor.apk">↓ APK Conductor</a></div></footer></div>
+<footer id="footer"><small>DESCARGAR PARA ANDROID · V0.4</small>
+<div id="downloads"><a href="https://github.com/jeffersonmgr07/mototaxi/releases/download/piloto-v0.4/Mototaxi-Pasajero.apk">↓ APK Pasajero</a><a href="https://github.com/jeffersonmgr07/mototaxi/releases/download/piloto-v0.4/Mototaxi-Conductor.apk">↓ APK Conductor</a></div></footer></div>
 <div id="account" hidden>
 <div class="line"><strong id="name"></strong><a href="#" id="logout">Salir</a></div>
+<form id="newPassword" hidden><label>Nueva contraseña<input type="password" id="replacement" autocomplete="new-password" minlength="12" required></label><button>Guardar contraseña</button></form>
+<details id="personal"><summary>Mi perfil</summary>
+<form id="profile">
+<label>Nombres<input id="first" required maxlength="48" autocomplete="given-name"></label>
+<label>Apellidos<input id="last" required maxlength="48" autocomplete="family-name"></label>
+<label>Celular de contacto · Perú +51<input id="mobile" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9" required></label>
+<small id="verified">Tu celular no se usará para recuperar la cuenta.</small>
+<p>Prueba cerrada. No hay viajes ni cobros reales. Guardamos tus datos en Supabase para gestionar el perfil, contacto y acceso al piloto. Solo el equipo autorizado revisa expedientes. Usa datos de ensayo.</p>
+<label><input type="checkbox" id="consent" style="width:auto" required> Acepto estas condiciones de prueba y el uso descrito de mis datos.</label><button>Guardar perfil</button></form></details>
+<details id="security"><summary>Seguridad y sesiones</summary>
+<button id="lock" hidden></button>
+<div id="keys" hidden><button id="addKey">Registrar llave de acceso</button><div id="keyList"></div></div>
+<div id="mfa" hidden><button id="enroll" class="alt">Vincular autenticador</button><img id="qr" hidden width="200" alt="QR temporal para autenticador"><label>Código del autenticador<input inputmode="numeric" id="totp" maxlength="6"></label><button id="elevate">Validar segundo factor</button></div>
+<button id="others" class="alt">Cerrar otras sesiones</button><button class="alt" id="global">Salir de todos los dispositivos</button></details>
+<section id="onboard" hidden><h2>Expediente de conductor</h2><p id="progress"></p>
+<form id="evidence"><small>Solo documentos ficticios. JPG, PNG o PDF de hasta 4 MB por archivo.</small>
+<div id="fields"></div><button value="draft" formnovalidate class="alt">Guardar borrador</button><button value="submit">Enviar a revisión</button></form></section>
+<section id="review" hidden><h2>Revisión del piloto</h2><input id="filter" placeholder="Buscar por nombre, celular o estado"><div id="queue"></div></section>
+<p id="notice"></p>
 <div id="panel" hidden>
 <div id="balance" hidden>Disponible para comisiones<b id="available"></b><small id="held"></small></div>
 <section id="active" hidden>
@@ -68,7 +97,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <label>Destino<input id="destination" required minlength="3" maxlength="100" placeholder="Mercado"></label>
 <button>Solicitar por S/ 3,00</button></form></section>
 <details id="driver"><summary>Conducir en la prueba</summary>
-<p id="application"></p><form id="apply"><label>Placa ficticia<input required id="plate" pattern="[A-Za-z0-9\-]{5,10}" placeholder="TEST01"></label><button>Enviar solicitud</button></form>
+<p id="application"></p><form id="apply" hidden><label>Placa ficticia<input required id="plate" pattern="[A-Za-z0-9\-]{5,10}" placeholder="TEST01"></label><button>Enviar solicitud</button></form>
 <form id="accept"><label>Código del viaje<input id="ride" required></label><p>Tarifa S/ 3,00 · Comisión S/ 0,30 · Neto S/ 2,70</p><button>Aceptar viaje</button></form>
 </details></div>
 <button class="alt" id="refresh">Actualizar estado</button>
