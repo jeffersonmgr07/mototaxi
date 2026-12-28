@@ -1,6 +1,22 @@
 {
- "name":"Mototaxi · Prueba cerrada","short_name":"Mototaxi","lang":"es-PE",
- "start_url":"./piloto.html","scope":"./","display":"standalone",
- "theme_color":"#19251f","background_color":"#f5f6f3",
- "icons":[{"src":"./icon.svg","type":"image/svg+xml","sizes":"any"}]
+  "name": "Mototaxi \u00b7 Prueba cerrada",
+  "short_name": "Mototaxi",
+  "lang": "es-PE",
+  "start_url": "./piloto.html",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#19251f",
+  "background_color": "#f5f6f3",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
 }

@@ -6,20 +6,20 @@ const money=n=>(n/100).toLocaleString('es-PE',{style:'currency',currency:'PEN'})
 async function api(path,body){
  const headers={apikey,'Content-Type':'application/json'}
  if(token) headers.Authorization='Bearer '+token
- const response=await fetch(url+path,{method:body?'POST':'GET',headers,body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(15000)})
+ const response=await fetch(url+path,{method:body?'POST':'GET',headers,body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout?.(15000)})
  const data=await response.json().catch(()=>null)
  if(!response.ok){
   if(response.status===401 && token) reset()
   if(data?.message==='Pruebas cerradas') throw Error('Cuenta registrada. Falta habilitarla para la prueba cerrada.')
   if(response.status===429) throw Error('Demasiados intentos. Espera antes de volver a probar.')
-  if(path.startsWith('/auth')) throw Error('Revisa el correo, la contraseña y la confirmación de la cuenta.')
+  if(path.startsWith('/auth')) throw Error('No se pudo validar la solicitud. Revisa el número o el código.')
   throw Error('Acción no disponible. Actualiza el estado y revisa los datos.')
  }
  return data
 }
 function reset(){
  token=''; trip=null
- el('login').hidden=false; el('account').hidden=el('panel').hidden=true
+ el('login').hidden=el('try').hidden=false;step(false); el('account').hidden=el('panel').hidden=true
  for(const id of ['pin','route','name','msg','available','held']) el(id).textContent=''
  document.querySelectorAll('input').forEach(i=>i.value='')
 }
@@ -60,15 +60,47 @@ async function update(action='view',a='',b='',id=trip){
  el('accept').hidden=s.application!=='approved'
  el('application').textContent=({submitted:'En revisión. Bono pendiente de aprobación.',approved:'Conductor de prueba aprobado.',suspended:'Cuenta suspendida.',rejected:'Solicitud rechazada.'})[s.application]||'Requiere aprobación del operador.'
 }
+const native=location.hostname==='appassets.androidplatform.net'
+let driving=false,waiting=false,again=0,phone=''
+function role(driver){
+ driving=driver
+ el('passenger').setAttribute('aria-pressed',String(!driver))
+ el('driverTab').setAttribute('aria-pressed',String(driver))
+ el('intro').textContent=driver?'Sal a conducir':'¿A dónde vamos?'
+ el('demo').textContent=driver?'Probar como conductor →':'Probar como pasajero →'
+ el('demo').href='./demo.html#'+(driver?'driver':'passenger')
+}
+el('passenger').onclick=()=>role(false)
+el('driverTab').onclick=()=>role(true)
+role(new URLSearchParams(location.search).get('role')==='driver')
+if(native){el('footer').hidden=true;el('tabs').style.display='none'}
+function step(sent){
+ waiting=sent
+ el('challenge').hidden=el('otp').disabled=el('change').hidden=!sent
+ el('cell').disabled=el('number').hidden=sent
+ el('otp').required=sent
+ el('otp').value=''
+ el('hint').textContent=sent?'Ingresa los 6 dígitos enviados al celular terminado en '+phone.slice(-3)+'.':'Ingresa o crea tu cuenta con tu celular.'
+ el('send').textContent=sent?'Verificar código':'Recibir código por SMS'
+}
+el('change').onclick=()=>{step(false);el('msg').textContent=''}
 el('auth').onsubmit=e=>{
  e.preventDefault()
- const signup=e.submitter.value==='signup'
  run(async()=>{
-  const data=await api(signup?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{email:el('email').value.trim(),password:el('password').value})
-  el('password').value=''
-  if(!data.access_token)return 'Revisa tu correo para confirmar la cuenta y luego ingresa aquí.'
+  if(!waiting){
+   if(Date.now()<again)return 'Espera '+Math.ceil((again-Date.now())/1000)+' segundos para reenviar.'
+   phone='+51'+el('cell').value
+   const settings=await api('/auth/v1/settings')
+   if(!settings?.external?.phone)return 'El SMS aún no está habilitado. Puedes explorar la demo sin registrarte.'
+   again=Date.now()+60000
+   await api('/auth/v1/otp',{phone,create_user:true,channel:'sms'})
+   step(true);el('otp').focus();return
+  }
+  const data=await api('/auth/v1/verify',{phone,token:el('otp').value,type:'sms'})
+  if(!data?.access_token||!data.user?.phone_confirmed_at)throw Error('Falta confirmar el celular.')
   token=data.access_token
-  el('login').hidden=true;el('account').hidden=false
+  el('login').hidden=el('try').hidden=true;el('account').hidden=false
+  el('driver').open=driving
   const [profile]=await api('/rest/v1/profiles?select=display_name')
   el('name').textContent=profile.display_name
   return update()
@@ -82,4 +114,4 @@ for(const [form,task] of Object.entries({
  accept:()=>update('accept','','',el('ride').value.trim())
 }))el(form).onsubmit=e=>{e.preventDefault();run(task)}
 document.querySelectorAll('[data-action]').forEach(btn=>btn.onclick=()=>run(()=>update(btn.dataset.action,el('passcode').value)))
-if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{})
+if(!native && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{})

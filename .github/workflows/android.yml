@@ -1,0 +1,34 @@
+name: Android pilot
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: PASS="$(openssl rand -hex 24)" bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mototaxi-piloto
+          path: |
+            out/*.apk
+            out/SHA256SUMS.txt
+      - name: Publicar prueba v0.3 una sola vez
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view piloto-v0.3 >/dev/null 2>&1; then
+            gh release create piloto-v0.3 out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Mototaxi 0.3 · Prueba Android" --notes "Android 8+ con WebView actualizado. Demo local y acceso por celular sujeto a activación de SMS. Sin viajes ni dinero reales. Firma temporal, puede requerir desinstalar antes de cambiar de versión."
+          fi

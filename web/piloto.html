@@ -17,18 +17,41 @@ button{background:#f5bd27;border:0;font-weight:700;cursor:pointer;color:inherit}
 button.alt{background:#eaf3ec;color:#17694a}button:disabled{opacity:.55}label{display:block;font-size:14px;margin-top:9px}input{font-size:16px}
 summary{cursor:pointer;font-weight:650}#msg{color:#8b381b}#pin{font-size:24px;letter-spacing:3px}#balance{background:#19251f;color:white;border-radius:14px;padding:16px}
 #balance b{display:block;color:#f5bd27;font-size:28px}#balance small{color:#dae7dc}#route{overflow-wrap:anywhere}#code{font-size:13px}
+header b:before{background:url(icon.svg) center/cover;width:29px;height:29px;border:0;vertical-align:-6px}header{padding-bottom:0}header a{text-decoration:none;font-size:14px;font-weight:650}
+#scene{width:100%;display:block;margin-bottom:18px}
+#login{margin:0;padding:0;border:none;background:none}
+#login p{margin:6px 0 15px;font-size:15px}
+#tabs{display:flex;gap:6px;padding:4px;border-radius:15px;background:#e3e9e3;margin-bottom:14px}
+#tabs button{background:transparent;margin:0;font-size:14px;padding:9px 0}
+#tabs button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #15271a1c}
+#auth label{font-size:14px;font-weight:650}
+#phone{background:white;border:1px solid #bbcabe;border-radius:13px;display:flex;align-items:center;margin:6px 0 10px;padding-left:16px}
+#phone:focus-within{outline:2px solid #17694a}#phone input{border:none;outline:none;margin:0;background:transparent;font-size:18px}
+#phone span{white-space:nowrap;padding-right:14px;border-right:1px solid #dfe5df}
+#msg:not(:empty){padding:12px;background:#fff2d6;border-radius:12px;margin:10px 0;font-size:14px}
+#demo{background:#18583f;text-decoration:none;color:white;text-align:center;display:block;border-radius:11px;padding:13px;font-weight:650;margin:8px 0 12px}
+#downloads{display:flex;justify-content:space-around;gap:8px;text-align:center;font-size:14px;font-weight:650}#downloads[hidden]{display:none}
+footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-top:12px}footer small{display:block;margin-bottom:9px;letter-spacing:.6px}
 </style>
-<header><b>Mototaxi</b><a href="./index.html">Demo local</a></header>
+<header><b>Mototaxi</b><small>Pachacámac · Piloto</small></header>
 <main>
-<small>PACHACÁMAC · PRUEBA CERRADA</small>
-<h1>Tu viaje de prueba</h1>
-<p>Solo cuentas de prueba. Usa lugares y placas ficticios. No se despachan vehículos ni se mueve dinero.</p>
-<div role="status" id="msg"></div>
-<section id="login"><h2>Acceso por correo</h2>
-<form id="auth"><label>Correo de prueba<input type="email" id="email" autocomplete="username" required></label>
-<label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label>
-<button value="login">Ingresar</button><button class="alt" value="signup">Crear cuenta de prueba</button></form>
+<section id="login">
+<img id="scene" src="valle.svg" alt="Mototaxi amarilla en el valle de Pachacámac">
+<div id="tabs"><button id="passenger">Soy pasajero</button><button id="driverTab">Soy conductor</button></div>
+<h1 id="intro">¿A dónde vamos?</h1>
+<p id="hint">Ingresa o crea tu cuenta con tu celular.</p>
+<form id="auth">
+<div id="number"><label for="cell">Número de celular</label><div id="phone"><span>🇵🇪 +51</span><input id="cell" type="tel" autocomplete="tel-national" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9" placeholder="987654321" required></div></div>
+<label id="challenge" hidden>Código del SMS<input autocomplete="one-time-code" inputmode="numeric" id="otp" pattern="[0-9]{6}" maxlength="6" disabled></label>
+<button id="send">Recibir código por SMS</button>
+<button type="button" id="change" class="alt" hidden>Cambiar número o reenviar</button>
+</form>
 </section>
+<div role="status" id="msg"></div>
+<div id="try"><a id="demo" href="./demo.html#passenger">Probar como pasajero →</a>
+<small>Demo sin SMS · Viajes y saldos simulados</small>
+<footer id="footer"><small>DESCARGAR PARA ANDROID · V0.3</small>
+<div id="downloads"><a href="https://github.com/jeffersonmgr07/mototaxi/releases/download/piloto-v0.3/Mototaxi-Pasajero.apk">↓ APK Pasajero</a><a href="https://github.com/jeffersonmgr07/mototaxi/releases/download/piloto-v0.3/Mototaxi-Conductor.apk">↓ APK Conductor</a></div></footer></div>
 <div id="account" hidden>
 <div class="line"><strong id="name"></strong><a href="#" id="logout">Salir</a></div>
 <div id="panel" hidden>
@@ -45,7 +68,7 @@ summary{cursor:pointer;font-weight:650}#msg{color:#8b381b}#pin{font-size:24px;le
 <label>Destino<input id="destination" required minlength="3" maxlength="100" placeholder="Mercado"></label>
 <button>Solicitar por S/ 3,00</button></form></section>
 <details id="driver"><summary>Conducir en la prueba</summary>
-<p id="application"></p><form id="apply"><label>Placa ficticia<input required id="plate" pattern="[A-Za-z0-9\\-]{5,10}" placeholder="TEST01"></label><button>Enviar solicitud</button></form>
+<p id="application"></p><form id="apply"><label>Placa ficticia<input required id="plate" pattern="[A-Za-z0-9\-]{5,10}" placeholder="TEST01"></label><button>Enviar solicitud</button></form>
 <form id="accept"><label>Código del viaje<input id="ride" required></label><p>Tarifa S/ 3,00 · Comisión S/ 0,30 · Neto S/ 2,70</p><button>Aceptar viaje</button></form>
 </details></div>
 <button class="alt" id="refresh">Actualizar estado</button>
