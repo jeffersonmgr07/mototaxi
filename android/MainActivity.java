@@ -4,6 +4,14 @@ import android.os.Bundle;
 import android.webkit.*;
 import android.net.Uri;
 import java.io.*;
+import android.content.Intent;
+import android.view.View;
+import android.hardware.biometrics.*;
+import android.security.keystore.*;
+import java.security.KeyStore;
+import javax.crypto.*;
+import javax.crypto.spec.GCMParameterSpec;
+import android.util.Base64;
 import java.util.Collections;
 
 public final class MainActivity extends Activity {
@@ -11,9 +19,106 @@ public final class MainActivity extends Activity {
  private static final String HOST="appassets.androidplatform.net";
  private static final String API="efoymqtsceiouueiezxa.supabase.co";
  private boolean local(Uri u){return "https".equals(u.getScheme()) && HOST.equals(u.getHost());}
+ private boolean needsUnlock=true, prompting=false, loaded=false;
+ private Uri redirect;
+ private ValueCallback<Uri[]> files;
+ private final Vault vault=new Vault();
+ private String home(){
+  Uri.Builder b=Uri.parse("https://"+HOST+"/piloto.html").buildUpon().appendQueryParameter("role",vault.role());
+  if(redirect!=null && ("pe.mototaxi."+vault.role()).equals(redirect.getScheme()) && "auth".equals(redirect.getHost()) && "/callback".equals(redirect.getPath())){
+   for(String name:new String[]{"code","sb_flow_id","error"})if(redirect.getQueryParameter(name)!=null)b.appendQueryParameter(name,redirect.getQueryParameter(name));
+  }
+  redirect=null;return b.build().toString();
+ }
+ private void display(){
+  needsUnlock=false;web.onResume();web.setVisibility(View.VISIBLE);
+  if(!loaded||redirect!=null){loaded=true;web.loadUrl(home());}
+ }
+ @Override protected void onNewIntent(Intent next){super.onNewIntent(next);redirect=next.getData();}
+ @Override protected void onStop(){
+  if(vault.locked()){needsUnlock=true;web.setVisibility(View.INVISIBLE);web.onPause();}
+  super.onStop();
+ }
+ @Override protected void onResume(){
+  super.onResume();
+  if(!prompting){if(needsUnlock&&vault.locked())authenticate(false);else display();}
+ }
+ private void authenticate(boolean toggle){
+  if(prompting)return;
+  if(!vault.canLock()){finish();return;}
+  prompting=true;
+  new BiometricPrompt.Builder(this).setTitle("Mototaxi · Acceso local")
+   .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG|BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+   .build().authenticate(new android.os.CancellationSignal(),getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
+    @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result){
+     prompting=false;
+     if(toggle){getSharedPreferences("prefs",0).edit().putBoolean("lock",!vault.locked()).apply();web.reload();}
+     display();
+    }
+    @Override public void onAuthenticationError(int code,CharSequence reason){prompting=false;if(!toggle||needsUnlock)finish();}
+   });
+ }
+ public class Vault {
+  private SecretKey key() throws Exception{
+   KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+   if(ks.containsAlias("session"))return (SecretKey)ks.getKey("session",null);
+   KeyGenerator g=KeyGenerator.getInstance("AES","AndroidKeyStore");
+   g.init(new KeyGenParameterSpec.Builder("session",KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+     .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
+   return g.generateKey();
+  }
+  @JavascriptInterface public String role(){return getPackageName().endsWith("driver")?"driver":"passenger";}
+  @JavascriptInterface public boolean locked(){return getSharedPreferences("prefs",0).getBoolean("lock",false);}
+  @JavascriptInterface public boolean canLock(){return android.os.Build.VERSION.SDK_INT>=30 && getSystemService(BiometricManager.class).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG|BiometricManager.Authenticators.DEVICE_CREDENTIAL)==BiometricManager.BIOMETRIC_SUCCESS;}
+  @JavascriptInterface public void toggle(){runOnUiThread(()->authenticate(true));}
+  @JavascriptInterface public void browse(String link){
+   Uri u=Uri.parse(link);
+   if("https".equals(u.getScheme())&&API.equals(u.getHost())&&"/auth/v1/authorize".equals(u.getPath())&&"google".equals(u.getQueryParameter("provider")))
+    runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(android.content.ActivityNotFoundException ignored){}});
+  }
+  @JavascriptInterface public synchronized String read(String name){
+   if(!name.startsWith("moto-04"))return null;
+   String data=getSharedPreferences("vault",0).getString(name,null);
+   if(data==null)return null;
+   try{
+    String[] pair=data.split(":");Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+    c.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(pair[0],2)));
+    c.updateAAD(name.getBytes("UTF-8"));return new String(c.doFinal(Base64.decode(pair[1],2)),"UTF-8");
+   }catch(Exception ex){erase(name);return null;}
+  }
+  @JavascriptInterface public synchronized boolean save(String name,String data){
+   if(!name.startsWith("moto-04"))return false;
+   try{
+    Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());c.updateAAD(name.getBytes("UTF-8"));
+    String sealed=Base64.encodeToString(c.getIV(),2)+":"+Base64.encodeToString(c.doFinal(data.getBytes("UTF-8")),2);
+    return getSharedPreferences("vault",0).edit().putString(name,sealed).commit();
+   }catch(Exception ex){return false;}
+  }
+  @JavascriptInterface public void erase(String name){getSharedPreferences("vault",0).edit().remove(name).apply();}
+ }
+ @Override protected void onActivityResult(int request,int result,Intent data){
+  super.onActivityResult(request,result,data);
+  if(request==19&&files!=null){
+   Uri u=data==null?null:data.getData();
+   files.onReceiveValue(result==RESULT_OK&&u!=null&&"content".equals(u.getScheme())?new Uri[]{u}:null);files=null;
+  }
+ }
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
+  getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+  redirect=getIntent().getData();
   web=new WebView(this);
+  web.setVisibility(View.INVISIBLE);
+  web.addJavascriptInterface(vault,"Vault");
+  web.setWebChromeClient(new WebChromeClient(){
+   @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams params){
+    if(files!=null)files.onReceiveValue(null);
+    files=cb;
+    Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+    pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/pdf","image/png","image/jpeg"});
+    try{startActivityForResult(pick,19);return true;}catch(android.content.ActivityNotFoundException ex){files=null;return false;}
+   }
+  });
   WebSettings s=web.getSettings();
   s.setJavaScriptEnabled(true);
   s.setDomStorageEnabled(true);
@@ -21,7 +126,10 @@ public final class MainActivity extends Activity {
   s.setAllowContentAccess(false);
   s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   web.setWebViewClient(new WebViewClient(){
-   @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){return !local(req.getUrl());}
+   @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){Uri u=req.getUrl();
+    if(local(u)&&"/demo.html".equals(u.getPath())){view.removeJavascriptInterface("Vault");}
+    if(local(u)&&"/piloto.html".equals(u.getPath())){view.addJavascriptInterface(vault,"Vault");view.loadUrl(home());return true;}
+    return !local(u);}
    @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
     Uri u=req.getUrl();
     if("https".equals(u.getScheme()) && API.equals(u.getHost()) && !req.isForMainFrame())return null;
@@ -34,7 +142,7 @@ public final class MainActivity extends Activity {
    }
   });
   setContentView(web);
-  web.loadUrl("https://"+HOST+"/piloto.html?role="+(getPackageName().endsWith("driver")?"driver":"passenger"));
+
  }
- @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
+ @Override public void onBackPressed(){if(web.getUrl()!=null&&web.getUrl().contains("/demo.html")){web.addJavascriptInterface(vault,"Vault");web.loadUrl(home());}else super.onBackPressed();}
 }

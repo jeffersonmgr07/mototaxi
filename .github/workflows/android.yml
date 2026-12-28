@@ -13,6 +13,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts && npm test
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -24,10 +28,10 @@ jobs:
           path: |
             out/*.apk
             out/SHA256SUMS.txt
-      - name: Publicar prueba v0.3 una sola vez
+      - name: Publicar prueba v0.4 una sola vez
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view piloto-v0.3 >/dev/null 2>&1; then
-            gh release create piloto-v0.3 out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Mototaxi 0.3 · Prueba Android" --notes "Android 8+ con WebView actualizado. Demo local y acceso por celular sujeto a activación de SMS. Sin viajes ni dinero reales. Firma temporal, puede requerir desinstalar antes de cambiar de versión."
+          if ! gh release view piloto-v0.4 >/dev/null 2>&1; then
+            gh release create piloto-v0.4 out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Mototaxi 0.4 · Prueba Android" --notes "Android 8+ con WebView actualizado. Correo y perfil sin SMS. Google pendiente de configuración. Sin viajes ni dinero reales. Firma temporal, puede requerir desinstalar antes de cambiar de versión."
           fi

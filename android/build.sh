@@ -13,12 +13,19 @@ for role in passenger driver; do
  title=Pasajero
  if [ "$role" = driver ]; then title=Conductor; fi
  cat >build/AndroidManifest.xml <<MANIFEST
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pe.mototaxi.piloto.$role" android:versionCode="3" android:versionName="0.3.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pe.mototaxi.piloto.$role" android:versionCode="4" android:versionName="0.4.0">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
  <application android:label="Moto $title · Prueba" android:icon="@drawable/icon" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
-  <activity android:name="pe.mototaxi.test.MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+  <activity android:name="pe.mototaxi.test.MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+   <intent-filter>
+    <action android:name="android.intent.action.VIEW"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+    <category android:name="android.intent.category.BROWSABLE"/>
+    <data android:scheme="pe.mototaxi.$role" android:host="auth" android:path="/callback"/>
+   </intent-filter>
   </activity>
  </application>
 </manifest>
