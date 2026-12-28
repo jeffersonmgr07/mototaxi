@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
-sdk="$ANDROID_HOME/platforms/android-35/android.jar"
-export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+sdk=$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -1)
+export PATH="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1 | xargs dirname):$PATH"
+echo "$sdk"; which apksigner d8 aapt
 mkdir -p out build/{res/drawable,java,dex}
 cp web/icon-192.png build/res/drawable/icon.png
 javac --release 8 -classpath "$sdk" -d build/java android/MainActivity.java
