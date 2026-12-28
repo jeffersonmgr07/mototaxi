@@ -1,15 +1,12 @@
-# Mototaxi | Pachacámac
-Prueba técnica cerrada en soles peruanos. Sin despacho, pagos ni documentos reales.
+# Mototaxi · Pachacámac · 0.4
+Piloto de ensayo. Sin pagos, documentos personales ni despacho comercial.
 
-- [Demo local](web/demo.html) conserva los cuatro módulos simulados y su almacenamiento local.
-- [Interfaz conectada](web/piloto.html) usa Supabase Auth por celular y PostgreSQL. El acceso a viajes requiere una invitación interna. La sesión vive en memoria y se pierde al recargar.
-- Desde la raíz ejecutar `python3 -m http.server 8000 --bind 127.0.0.1 --directory web` y abrir http://127.0.0.1:8000/piloto.html
-- [Pruebas](TESTING.md) · [Configuración](DEPLOYMENT.md) · [Estado](PROJECT_STATUS.md) · [Continuidad](CONTINUITY.md)
+[Web privada](https://mototaxi-pachacamac-piloto.magneticdragonfly378698.chatgpt.site) · [Descargar APK 0.4 y comprobar SHA-256](https://github.com/jeffersonmgr07/mototaxi/releases/tag/piloto-v0.4) · [Estado](PROJECT_STATUS.md)
 
-Las migraciones versionadas ya se aplicaron al proyecto mototaxi. No repetir el instalador histórico de supabase/setup.
+Elige el rol y prueba la demo sin cuenta. La demo es local. Para el modo conectado se requiere confirmar correo y completar el perfil. Las invitaciones y aprobaciones de conductores corresponden al operador. Google requiere configuración y las llaves de acceso están desactivadas. La selección de rol no otorga permisos.
 
-## Versión 0.3 de prueba
-[Web privada](https://mototaxi-pachacamac-piloto.magneticdragonfly378698.chatgpt.site) · [APK y SHA256](https://github.com/jeffersonmgr07/mototaxi/releases/tag/piloto-v0.3)
-Android 8+ con WebView actualizado. Dos identificadores de prueba y misma interfaz web embebida, cada uno con su rol inicial. Sin funciones nativas de GPS ni avisos en segundo plano. El modo demo guarda los cambios en cada instalación y no sincroniza dos teléfonos. La firma temporal se descarta tras la compilación. La siguiente versión puede requerir desinstalar y perder el estado local. Definir firma estable privada antes de ampliar la distribución.
+## Desarrollo
+Con Node 22 ejecutar npm ci --ignore-scripts, npm test y python3 -m http.server 8000 --bind 127.0.0.1 --directory web. Abrir http://127.0.0.1:8000 y configurar el retorno de desarrollo solo en el entorno correspondiente. No abrir con file://. El paquete web/session.js se genera al compilar.
 
-Supabase requiere un número móvil peruano al crear usuarios. El acceso a viajes comprueba phone_confirmed_at y membresía en moto.testers. El operador debe configurar Phone en Auth con un proveedor SMS, desactivar Email en el panel, limitar envíos y comprobar dos números controlados. Aún no se envían códigos. No insertar cuentas reales con SQL. El modo demo nunca entrega tokens ni autoriza viajes reales.
+## Guías
+[Autenticación](docs/AUTHENTICATION.md) · [Google](docs/GOOGLE_OAUTH_SETUP.md) · [Supabase](docs/SUPABASE_SETUP.md) · [Passkeys](docs/PASSKEYS.md) · [Biometría](docs/BIOMETRIC_AUTH.md) · [Android](docs/ANDROID_BUILD.md) · [Seguridad](docs/SECURITY.md) · [Pruebas](docs/TESTING.md) · [Despliegue](docs/DEPLOYMENT.md)
