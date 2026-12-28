@@ -1,6 +1,6 @@
 {
-  "name": "Mototaxi \u00b7 Prueba cerrada",
-  "short_name": "Mototaxi",
+  "name": "MotoDriver \u00b7 Prueba cerrada",
+  "short_name": "MotoDriver",
   "lang": "es-PE",
   "start_url": "./piloto.html",
   "scope": "./",

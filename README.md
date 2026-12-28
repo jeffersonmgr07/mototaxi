@@ -1,5 +1,7 @@
-# Mototaxi · Pachacámac · 0.4
+# MotoDriver · Pachacámac · 0.4
 Piloto de ensayo. Sin pagos, documentos personales ni despacho comercial.
+
+Dominio previsto `app.motodriver.lat` pendiente de validar DNS y TLS. Identificadores técnicos y versiones anteriores conservan mototaxi. [Configuración](docs/GOOGLE_OAUTH_SETUP.md)
 
 [Web privada](https://mototaxi-pachacamac-piloto.magneticdragonfly378698.chatgpt.site) · [Descargar APK 0.4 y comprobar SHA-256](https://github.com/jeffersonmgr07/mototaxi/releases/tag/piloto-v0.4) · [Estado](PROJECT_STATUS.md)
 
