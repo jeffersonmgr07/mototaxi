@@ -12,3 +12,16 @@ function change(){
 }
 choice.onchange=change
 change()
+// Keep the previous release available until both signed apps and checksums exist.
+if(typeof fetch==='function'){
+ let selected=false
+ choice.addEventListener('change',()=>{selected=true})
+ fetch('https://api.github.com/repos/jeffersonmgr07/mototaxi/releases/tags/piloto-v0.9',{referrerPolicy:'no-referrer'})
+  .then(r=>r.ok?r.json():null).then(release=>{
+   if(!release||!['Mototaxi-Pasajero.apk','Mototaxi-Conductor.apk','SHA256SUMS.txt'].every(name=>release.assets?.some(a=>a.name===name&&a.size>0)))return
+   const previous=choice.value
+   choice.prepend(new Option('0.9 · Solicitudes y GPS de viaje','0.9'))
+   choice.value=selected?previous:'0.9'
+   change()
+  }).catch(()=>{})
+}

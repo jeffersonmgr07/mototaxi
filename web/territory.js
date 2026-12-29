@@ -36,7 +36,11 @@ export function territory(api,run){
    title.textContent=(r.origin_area||'Sin zona')+' → '+(r.end_area||'Sin zona')
    const info=document.createElement('p')
    info.textContent=r.searches+' búsquedas · '+r.assigned+' asignadas · '+r.finished+' servicios terminados'+(r.finished?' · Promedio S/ '+(r.paid/100).toFixed(2)+' · Diferencia frente a referencia S/ '+(r.difference/100).toFixed(2):'')
-   card.append(title,info);box.append(card)
+   const advice=document.createElement('small')
+   advice.textContent=(!r.origin_area||!r.end_area)?'Define ambas zonas para comparar la ruta.':
+    r.finished<30?'Muestra inicial · '+(30-r.finished)+' servicios más para revisar':
+    Math.abs(r.difference)>=50?'Revisar diferencia de S/ '+(r.difference/100).toFixed(2)+' por unidad. Validar con datos de campo.':'Diferencia inferior a S/ 0.50. Mantener en observación.'
+   card.append(title,info,advice);box.append(card)
   }
  }
  $('analytics').ontoggle=()=>{if($('analytics').open)run(()=>report())}
@@ -75,6 +79,9 @@ export function territory(api,run){
    const tag=document.createElement('span');tag.textContent=a.code
    layer.bindTooltip(tag).on('click',()=>{
     fill($('area'),a);$('enabled').checked=a.active;$('attrs').value=JSON.stringify(a.attributes);load(a.geometry)
+    $('roadAccess').value=a.attributes.acceso||''
+    $('returnDemand').value=a.attributes.retorno||''
+    $('specialPermit').checked=String(a.attributes.requiere_permiso)==='true'
    })
   }
   for(const c of result.pairs||[]){
@@ -108,6 +115,12 @@ export function territory(api,run){
    if(op==='area'){
     data.active=$('enabled').checked
     try{data.geometry=JSON.parse(data.geometry);data.attributes=JSON.parse(data.attributes)}catch{return 'Revisa GeoJSON y atributos.'}
+   }
+   if(op==='area'){
+    if(!data.attributes||Array.isArray(data.attributes)||typeof data.attributes!=='object')return 'Los atributos deben ser un objeto JSON.'
+    data.attributes.acceso=$('roadAccess').value||data.attributes.acceso||''
+    data.attributes.retorno=$('returnDemand').value||data.attributes.retorno||''
+    data.attributes.requiere_permiso=$('specialPermit').checked
    }
    render(await rpc(op,data));return 'Configuración guardada.'
   })

@@ -144,7 +144,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <label>Fuente y fecha, sin datos personales<input name="source" required minlength="3" maxlength="200"></label>
 <button>Registrar observación de campo</button></form>
 <div id="references"></div></details>
-<details id="analytics"><summary>Inteligencia tarifaria</summary><h2>Últimos 30 días · Piloto</h2>
+<details id="analytics"><summary>Inteligencia tarifaria</summary><h2>Últimos 30 días</h2>
 <div id="metrics"></div><form id="rules">
 <label>Descuento máximo (%)<input name="down_pct" type="number" required min="0" max="20"></label>
 <label>Aumento máximo (%)<input name="up_pct" type="number" required min="0" max="50"></label>
@@ -161,6 +161,10 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <label>Tipo <select name="kind"><option>urbana</option><option>comercial</option><option>rural</option><option>alejada</option><option>pendiente</option><option>difícil</option><option>cerrada</option></select></label>
 <label>Prioridad<input type="number" name="priority" required value="1"></label>
 <label>Recargo de llegada en céntimos<input name="extra" type="number" min="0" value="0" required></label>
+<label>Acceso<select id="roadAccess"><option value="">Sin evaluar</option><option>Normal</option><option>Limitado</option><option>Difícil</option></select></label>
+<label>Retorno con pasajeros<select id="returnDemand"><option value="">Sin evaluar</option><option>Poco probable</option><option>Variable</option><option>Frecuente</option></select></label>
+<label><input type="checkbox" id="specialPermit" style="width:auto"> Exigir permiso de zona</label>
+<p>Acceso y retorno son datos de campo. Ajusta el recargo de llegada por separado.</p>
 <label>Atributos administrativos (JSON)<textarea required name="attributes" id="attrs">{"fuente":"","pendiente":"","acceso":"","verificado":""}</textarea></label>
 <label>Polígono GeoJSON<textarea required id="polygon" name="geometry"></textarea></label>
 <button type="button" class="alt" id="import">Ver polígono</button>

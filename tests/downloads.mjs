@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 const dom={release:{},Pasajero:{setAttribute(){}},Conductor:{setAttribute(){}},checks:{}}
 vm.runInNewContext(readFileSync('web/descargas/versions.js','utf8'),{document:{getElementById:id=>dom[id]}})
-for(const v of ['0.8','0.7','0.6']){
+for(const v of ['0.9','0.8','0.7','0.6']){
  dom.release.value=v;dom.release.onchange()
  for(const role of ['Conductor','Pasajero'])assert(dom[role].href.endsWith('/piloto-v'+v+'/Mototaxi-'+role+'.apk'))
  assert(dom.checks.href.endsWith('piloto-v'+v))

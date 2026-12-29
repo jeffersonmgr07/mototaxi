@@ -20,7 +20,17 @@ try {
  await db.exec(readFileSync("supabase/postgis/20261229120000_market.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261229124500_calibration.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261229140000_phase09.sql","utf8"))
- console.log((await db.exec(readFileSync("tests/phase09.sql","utf8"))).flatMap(r=>r.rows))
+ const script=readFileSync("tests/phase09.sql","utf8")
+ const runs=Number(process.env.MOTO_CYCLES||1),times=[]
+ if(!Number.isInteger(runs)||runs<1||runs>1000)throw Error("MOTO_CYCLES 1–1000")
+ for(let i=0;i<runs;i++){
+  const start=performance.now()
+  const result=await db.exec(script)
+  if(!i)console.log(result.flatMap(r=>r.rows))
+  times.push(performance.now()-start)
+ }
+ times.sort((a,b)=>a-b)
+ console.log(runs,'sequential PGlite cycles, p95 ms',Math.ceil(times[Math.ceil(runs*.95)-1]))
  console.log((await db.exec(readFileSync("tests/market.sql","utf8"))).flatMap(r=>r.rows))
  console.log((await db.exec(readFileSync('tests/pilot.sql','utf8'))).flatMap(r=>r.rows))
 } catch(e){console.error(e.message,e.where,e.position);process.exitCode=1} finally {await db.close()}
