@@ -35,6 +35,7 @@ export function community(api,run){
   const trips=await rpc('pending')
   reviews.replaceChildren()
   for(const t of trips){
+   if(globalThis.Vault?.role&&!!t.passenger!==(window.Vault.role()==='passenger'))continue
    const form=put(reviews,'form','')
    put(form,'h2',t.passenger?'Califica al conductor':'Califica al pasajero')
    put(form,'small',t.destination.split(' (')[0])

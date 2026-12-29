@@ -1,3 +1,4 @@
+import {workspace} from './driver.js'
 import {market} from './market.js'
 import {fleet} from './fleet.js'
 import {territory} from './territory.js'
@@ -8,6 +9,8 @@ import {auth,checked,callback,options,native,settings,call,bindProfile,renderAcc
 // Publishable browser credential only. RLS and the server allowlist govern access.
 const url='https://efoymqtsceiouueiezxa.supabase.co', apikey='sb_publishable_P96cZewSRxDw_L03wEE13g_yp4Jy8AS'
 const el=id=>document.getElementById(id)
+const fixed=native?window.Vault.role():''
+document.body.dataset.app=fixed
 let syncCity=()=>{},userId=''
 let token='', trip=null, busy=false
 const money=n=>(n/100).toLocaleString('es-PE',{style:'currency',currency:'PEN'})
@@ -38,6 +41,9 @@ const exchange=market(api,run,()=>update(),async ride=>{
  return !!session&&window.Vault.startGps(ride,session.access_token,apikey)
 })
 function reset(){
+ document.body.classList.add('signedOut','accountView')
+ document.body.classList.remove('driverHome','booking')
+ document.body.dataset.screen='login'
  exchange.reset()
  clearInterval(watch);social.clear();el('ratings').replaceChildren()
  el('avatar').removeAttribute('src');el('lessons').replaceChildren()
@@ -60,6 +66,9 @@ async function update(action='view',a='',b='',id=trip){
  const s=action==='request'?await dispatch('book',{pickup:a,destination:b,riders:Number(el('count').value)}):await dispatch('state',{action,trip:id,a,b})
  if(s.error)return s.error+'. Intentos restantes: '+s.remaining
  if(action==='apply')return update()
+ if(fixed&&s.ride&&!!s.passenger!==(fixed==='passenger')){
+  s.ride=null;s.status='';s.pin='';s.pickup=s.destination=''
+ }
  trip=s.ride
  const open=trip&&!['cancelled','completed'].includes(s.status)
  clearInterval(watch)
@@ -96,11 +105,13 @@ async function update(action='view',a='',b='',id=trip){
  el('apply').hidden=true
  el('accept').hidden=s.application!=='approved'
  el('application').textContent=({submitted:'En revisión. Bono pendiente de aprobación.',approved:'Conductor de prueba aprobado.',suspended:'Cuenta suspendida.',rejected:'Solicitud rechazada.'})[s.application]||'Requiere aprobación del operador.'
+ if(fixed==='driver'&&['driver','trip'].includes(document.body.dataset.screen))account(open?'trip':'driver')
  if(open)el('ratings').replaceChildren();else await social.pending().catch(()=>{el('ratings').textContent='Actualiza para ver calificaciones pendientes.'})
 }
 
 let driving=false,waiting=false,again=0,phone=''
 function role(driver){
+ if(fixed)driver=fixed==='driver'
  driving=driver
  if(!native)sessionStorage.setItem('mode',driver?'driver':'passenger')
  el('passenger').setAttribute('aria-pressed',String(!driver))
@@ -113,6 +124,7 @@ el('driverTab').onclick=()=>role(true)
 role(new URLSearchParams(location.search).get('role')==='driver'||(!native&&sessionStorage.getItem('mode')==='driver'))
 el('fields').addEventListener('ready',()=>steps(el('fields')))
 async function orderRoute(a,b,n){
+ if(fixed==='driver')return
  sessionStorage.setItem('returnToOrder','1')
  if(!el('consent').checked||!el('mobile').value){
   account('personal')
@@ -133,7 +145,15 @@ async function orderRoute(a,b,n){
 }
 el('returnPlan').onclick=()=>el('goMap').click()
 el('retryAccess').onclick=()=>run(openAccount)
+const driverPage=workspace(api,run,()=>update(),money,address,labels,()=>userId)
 function account(view){
+ if(fixed==='driver'&&view==='market')view='driver'
+ if(fixed==='passenger'&&['driver','academy','history','earnings'].includes(view))return
+ if(view==='history'||view==='earnings'||view==='topUp')return driverPage(view)
+ if(view==='driver'&&token&&!el('active').hidden)view='trip'
+ document.body.classList.toggle('driverHome',!!token&&view==='driver'&&!el('panel').hidden&&el('panel').dataset.enabled==='true')
+ if(view!=='market')document.body.classList.remove('booking')
+ if(view==='academy')el('academy').open=true
  if(view==='market'&&token&&el('panel').hidden)view='access'
  el('accessInfo').hidden=view!=='access'
  document.body.dataset.screen=view
@@ -144,6 +164,8 @@ function account(view){
  el('driver').open=isDriver
  if(view==='personal'||view==='security')el(view).open=true
  window.scrollTo(0,0)
+ if(document.body.classList.contains('driverHome')||view==='market')return
+ if(view==='academy')return el('academy').scrollIntoView()
  if(token){
   const target=view==='review'?'review':view==='market'?'panel':view==='personal'?'personal':view==='driver'&&el('active').hidden&&el('panel').dataset.enabled==='true'?'checkOffers':view==='driver'&&!el('onboard').hidden?'onboard':view==='security'?'security':!el('active').hidden?'active':'name'
   el(target).scrollIntoView({block:target==='personal'?'start':'center'})
@@ -173,6 +195,7 @@ async function openAccount(){
  el('loading').hidden=true
  if(!session){reset();syncCity('');return}
  token=session.access_token
+ document.body.classList.remove('signedOut')
  el('login').hidden=el('try').hidden=true;el('count').value=1
  el('account').hidden=false
  el('driver').open=driving
@@ -180,10 +203,15 @@ async function openAccount(){
  userId=session.user.id
  const tester=await renderAccount(driving)
  if(tester){await update();exchange.start()}
+ if(!tester)el('active').hidden=true
  const route=syncCity(userId)
  if(route&&sessionStorage.getItem('returnToOrder')&&!driving&&el('newPassword').hidden)return orderRoute(...route)
+ if(!driving&&tester&&el('newPassword').hidden&&el('active').hidden&&document.body.dataset.screen==='login'){
+  const pending=await api('/rest/v1/rpc/moto_market',{op:'mine',data:{}})
+  if(pending.id){account('market');exchange.start();return}
+ }
  if(!driving&&!el('personal').open&&el('active').hidden&&el('newPassword').hidden&&document.body.dataset.screen==='login')el('goMap').click()
- if(el('personal').open||!el('active').hidden||driving||!el('newPassword').hidden)account(driving?'driver':'trip')
+ if(el('personal').open||!el('active').hidden||driving||!el('newPassword').hidden)account(!el('newPassword').hidden?'security':el('personal').open?'personal':driving?'driver':'trip')
 }
 const act=task=>run(task)
 bindProfile(act,openAccount)

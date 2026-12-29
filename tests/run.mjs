@@ -2,7 +2,7 @@ import {PGlite} from '@electric-sql/pglite'
 import {readFileSync,readdirSync} from 'node:fs'
 const db=new PGlite()
 try {
- await db.exec(`create role authenticated; create role anon; create schema auth;
+ await db.exec(`create role service_role; create role authenticated; create role anon; create schema auth;
  create table auth.users(id uuid primary key, raw_user_meta_data jsonb,phone text,phone_confirmed_at timestamptz,email text,email_confirmed_at timestamptz);
  create schema storage; create table storage.objects(bucket_id text,name text); create table storage.buckets(id text,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
  create function auth.jwt() returns jsonb language sql as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;
@@ -21,6 +21,7 @@ try {
  await db.exec(readFileSync("supabase/postgis/20261229124500_calibration.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261229140000_phase09.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261229193000_negotiation.sql","utf8"))
+ await db.exec(readFileSync("supabase/postgis/20261229213000_driver_workspace.sql","utf8"))
  const script=readFileSync("tests/phase09.sql","utf8")
  const runs=Number(process.env.MOTO_CYCLES||1),times=[]
  if(!Number.isInteger(runs)||runs<1||runs>1000)throw Error("MOTO_CYCLES 1–1000")

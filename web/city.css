@@ -221,3 +221,31 @@ main #login #google{background:white;color:#1f1f1f;border:1px solid #747775;bord
 .accountView[data-screen=driver] #panel[data-enabled=true] #driver[open] #accept{display:none}
 #panel .leaflet-container{font-size:12px}
 #panel .leaflet-container a{font-size:11px}
+
+/* Acceso y espacios de trabajo */
+.signedOut header{justify-content:center;padding-top:34px}
+.signedOut #goMap,.signedOut #city,[data-app=passenger] :is(#driver,#academy,#balance,#onboard,#wallet),[data-app=driver] #request,body[data-app=driver] #tabs,body[data-app=passenger] #tabs{display:none!important}
+#intro,#hint{text-align:center}
+body.accountView:is(.driverHome,.booking) #city{display:flex;height:41vh;height:41dvh}
+body.accountView:is(.driverHome,.booking) #terrain{width:100%;flex:1}
+:is(.driverHome,.booking) :is(#sheet,#markerLabel,#aim,header,#refresh),.booking :is(#nav,#locate),.driverHome #account>:not(#panel),.driverHome #panel :is(#application,#accept,#request),.driverHome #driver>small{display:none!important}
+:is(.driverHome,.booking) main{position:relative;background:white;padding:16px;border-radius:24px 24px 0 0;margin:0 auto}
+:is(.driverHome,.booking) main:before{content:'';display:block;width:42px;height:5px;border-radius:10px;margin:0 auto 12px;background:#dce2db}
+body[data-app=driver]:not(.driverHome):not([data-screen=trip]) #panel,body[data-app=driver]:is([data-screen=personal],[data-screen=security],[data-screen=academy]) #account>:not(.line,#personal,#security,#academy),body[data-app=driver][data-screen=security] :is(#personal,#academy),body[data-app=driver][data-screen=personal] :is(#security,#academy),body[data-app=driver][data-screen=academy] :is(#personal,#security){display:none}
+#balance:not([hidden]){display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;background:#16291d;border-radius:19px}
+#balance #available{color:#e2f6cb}
+#balance #topUp{grid-column:2;grid-row:1/3;background:#d8f5af;color:#162916;margin:0;padding:12px 18px}
+#balance #held{grid-column:1/-1}
+#availability{text-align:center;border-radius:12px;padding:10px;background:#f4f1eb;color:#614831;font-weight:600;margin:6px 0}
+#availability.online{background:#e2f7e9;color:#096738}
+#driverSheet{width:min(94vw,480px);max-height:86dvh;border:0;border-radius:24px;padding:22px;color:#14261b}
+#driverSheet article{border-bottom:1px solid #eee;padding:15px 0}
+#driverSheet b{display:block;font-size:19px}
+#driverSheet>button:first-child{width:auto;float:right;margin:0;padding:10px}
+#driverSheet h2{clear:both}
+.accountView[data-screen=market] #board.hasOffers:not([hidden]){position:fixed;inset:0;background:rgb(9 16 12 / 78%);z-index:4000;overflow:auto;color:white;margin:0;padding:18px max(14px,calc(50vw - 260px)) 40px;border:0;border-radius:0;overscroll-behavior:contain}
+#panel #board.hasOffers .cancel{background:#ffede9;color:#48281e;width:auto;border-radius:28px;padding:11px 20px;margin-bottom:20px}
+#panel #board.hasOffers>.clockline time{color:white}
+#panel #board .bidCard{color:#122118}
+#panel #board .pairBtns button[data-bid]:not(.alt){background:linear-gradient(to right,#c5f39f var(--remaining),#94b67b var(--remaining));color:#152412}
+#panel .automatic input{accent-color:#18764c}

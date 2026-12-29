@@ -14,6 +14,8 @@ with sync_playwright() as p:
  t.route('https://**',lambda r:r.abort())
  t.route('**/piloto.js',lambda r:r.fulfill(body="""
 import {market} from './market.js'
+import {city} from './city.js'
+city({account:()=>{},native:false})
 document.body.className='accountView'
 document.body.dataset.screen='market'
 for(const id of ['account','panel'])document.getElementById(id).hidden=false
@@ -41,9 +43,10 @@ window.driverDemo=()=>{m.reset();document.body.dataset.screen='driver';document.
   print(sel,t.locator(sel).inner_text()[:180])
   assert '-12.' not in t.locator(sel).inner_text()
   t.screenshot(path='/tmp/state%d.png'%i)
+  if i==0:assert t.locator('#map .pin').count()==2
   if i==0:t.get_by_text('Buscar conductores',exact=True).click()
   if i==1:
-   t.get_by_text('Cancelar solicitud',exact=True).click()
+   t.locator('#board').get_by_text('Cancelar solicitud',exact=True).click()
    t.locator('#keepSearch').click()
    t.get_by_text('Aceptar',exact=True).click()
   if i==2:t.evaluate("driverDemo()")

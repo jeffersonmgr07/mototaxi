@@ -43,6 +43,9 @@ function read(k,def){try{return JSON.parse(localStorage.getItem(k))??def}catch{r
 function write(k,data){try{localStorage.setItem(k,JSON.stringify(data));return true}catch{return false}}
 export function city({account,request,history,native,quote,plan}){
  document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',svg(b.dataset.i)))
+ const driver=native&&window.Vault.role()==='driver'
+ let preview=null,driverPoint=null
+ $('map').addEventListener('preview',e=>{preview=e.detail;draw()})
  let uid='',pickup=plaza,dest=null,mode='home',editing='to',saved=[],recent=[],timer,search,geo=0
  let riders=1,coverage='',price=0
  function capacity(){
@@ -82,7 +85,8 @@ export function city({account,request,history,native,quote,plan}){
   if(desktop())map.panBy([-200,0],{animate:false})
  }
  function marker(p,key){
-  const m=L.marker(point(p),{draggable:true,title:p.name,icon:L.divIcon({className:'',iconSize:[38,38],iconAnchor:[19,44],html:'<div class="pin '+(key==='to'?'end':'')+'">'+svg(key==='to'?'pin':'user')+'</div>'})}).addTo(layer)
+  const m=L.marker(point(p),{draggable:!preview&&!driver,title:p.name,icon:L.divIcon({className:'',iconSize:[38,38],iconAnchor:[19,44],html:'<div class="pin '+(key==='to'?'end':'')+'">'+svg(key==='to'?'pin':'user')+'</div>'})}).addTo(layer)
+  if(preview||driver)return
   m.on('dragend',()=>set(key,manual(m.getLatLng().wrap(),key)))
   m.on('click',()=>find(key))
  }
@@ -121,7 +125,21 @@ export function city({account,request,history,native,quote,plan}){
   show(dest?'plan':'home')
  }
  function draw(){
-  if(document.body.classList.contains('accountView'))return
+  const cls=document.body.classList
+  if(cls.contains('accountView')&&!cls.contains('booking')&&!cls.contains('driverHome'))return
+  if(cls.contains('driverHome')){
+   map.invalidateSize({pan:false});layer.clearLayers()
+   if(driverPoint)L.circleMarker(point(driverPoint),{radius:9,color:'white',fillColor:'#087747',fillOpacity:1}).addTo(layer)
+   map.setView(point(driverPoint||plaza),15,{animate:false});return
+  }
+  if(cls.contains('booking')&&preview){
+   map.invalidateSize({pan:false});layer.clearLayers()
+   const [a,b]=preview,dy=b[0]-a[0],dx=b[1]-a[1]
+   const curve=Array.from({length:33},(_,i)=>{const t=i/32,h=.55*t*(1-t);return [a[0]+dy*t-dx*h,a[1]+dx*t+dy*h]})
+   L.polyline(curve,{color:'#183929',weight:5,dashArray:'9 6',interactive:false}).addTo(layer)
+   ;[a,b].forEach(([lat,lng],i)=>marker({lat,lng,name:i?'Llegada':'Recojo'},i?'to':'from'))
+   map.fitBounds(curve,{paddingTopLeft:[50,62],paddingBottomRight:[65,28],maxZoom:17,animate:false});return
+  }
   map.invalidateSize({pan:false});layer.clearLayers()
   if(mode==='adjust'){focus((editing==='to'&&dest)||pickup,17);return}
   marker(pickup,'from')
@@ -167,7 +185,7 @@ export function city({account,request,history,native,quote,plan}){
   }
   if(redraw)draw()
  }
- new ResizeObserver(()=>{if(mode==='plan')draw();else map.invalidateSize({pan:true,animate:false})}).observe($('terrain'))
+ new ResizeObserver(()=>{if(mode==='plan'||driver||preview)draw();else map.invalidateSize({pan:true,animate:false})}).observe($('terrain'))
  map.on('click',e=>{if(mode==='adjust')focus(e.latlng,map.getZoom())})
  map.on('movestart',()=>{$('markerLabel').hidden=true})
  function labelPosition(){
@@ -182,7 +200,7 @@ export function city({account,request,history,native,quote,plan}){
   navigator.geolocation.getCurrentPosition(({coords:c})=>{
    if(ticket!==geo)return
    const p={lat:c.latitude,lng:c.longitude,name:'Mi ubicación'}
-   if(mode==='adjust')focus(p,17);else set('from',p)
+   if(driver){driverPoint=p;draw()}else if(mode==='adjust')focus(p,17);else set('from',p)
    tell('Precisión aproximada de '+Math.round(c.accuracy)+' m. Revisa el punto.')
   },()=>{if(ticket===geo)tell('GPS no disponible. Elige el punto en el mapa.')},{enableHighAccuracy:true,timeout:12000})
  }
@@ -275,6 +293,11 @@ export function city({account,request,history,native,quote,plan}){
   const d=$('drawer'),box=$('drawerBody');box.replaceChildren()
   const add=(i,t,fn,s='')=>row(box,i,t,s,()=>{d.close();fn()})
   add('user',uid?'Mi perfil':'Iniciar sesión',()=>account('personal'),uid?$('name').textContent:'Ingresar o registrarme').classList.add('arrow')
+  if(driver){
+   for(const [icon,text,view] of [['clock','Historial de servicios','history'],['save','Mis ingresos','earnings'],['bike','Programa de buenos conductores','academy'],['user','Seguridad y sesiones','security']])add(icon,text,()=>account(view))
+   add('user','Cerrar sesión',()=>$('logout').click())
+   d.showModal();return
+  }
   add('city','Ciudad',()=>$('clear').click())
   add('clock','Historial de solicitudes',async()=>{
    if(!uid)return account('login')
@@ -313,14 +336,18 @@ export function city({account,request,history,native,quote,plan}){
    target.append(warning,release)
   })
   if(uid)add('bike','Solicitudes y seguimiento',()=>account('market'))
-  if(!native||window.Vault.role()==='driver'){const drive=add('bike','Modo conductor',()=>account('driver'));drive.id='drive';drive.className=''}
+  if(!native){const drive=add('bike','Modo conductor',()=>account('driver'));drive.id='drive';drive.className=''}
   d.showModal()
  }
  for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{
   const r=d.getBoundingClientRect()
   if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()
  })
- $('goMap').onclick=()=>{sessionStorage.removeItem('returnToOrder');document.body.classList.remove('accountView');show(dest?'plan':'home')}
+ $('goMap').onclick=()=>{
+  if(document.body.classList.contains('signedOut'))return
+  if(driver)return account('driver')
+  preview=null;document.body.classList.remove('booking','driverHome')
+  sessionStorage.removeItem('returnToOrder');document.body.classList.remove('accountView');show(dest?'plan':'home')}
  show(dest?'plan':'home')
  return id=>{
   if(uid!==id){

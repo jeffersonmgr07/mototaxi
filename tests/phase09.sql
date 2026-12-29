@@ -1,6 +1,6 @@
 begin;
 do $$
-declare p uuid:=gen_random_uuid();d uuid:=gen_random_uuid();s uuid;b uuid;r uuid;
+declare p uuid:=gen_random_uuid();d uuid:=gen_random_uuid();s uuid;b uuid;r uuid;ref uuid;
 begin
  insert into auth.users(id,email,email_confirmed_at) values(p,'p@example.org',now()),(d,'D@example.org',null);
  insert into moto.trial_access(email,plate) values('d@example.org','MDT901');
@@ -27,9 +27,12 @@ begin
  assert public.moto_market('options')->'bids'='[]'::jsonb;
  perform public.moto_market('raise',jsonb_build_object('id',s,'price',350));
  perform set_config('request.jwt.claim.sub',d::text,true);
- perform public.moto_market('bid',jsonb_build_object('id',s,'price',350));
+ perform public.moto_market('bid',jsonb_build_object('id',s,'price',350,'minutes',6));
+ perform public.moto_market('offline');
+ perform public.moto_market('bid',jsonb_build_object('id',s,'price',350,'minutes',4));
  perform set_config('request.jwt.claim.sub',p::text,true);
  b:=public.moto_market('options')->'bids'->0->>'id';
+ assert public.moto_market('options')->'bids'->0->>'minutes'='4';
  perform public.moto_market('confirm',jsonb_build_object('id',s,'bids',array[b]));
  r:=public.moto_market('tracking')->0->>'ride';
  perform set_config('request.jwt.claim.sub',d::text,true);
@@ -39,7 +42,19 @@ begin
  assert (public.moto_market('mine')->>'replacement_of')::uuid=r;
  perform public.moto_market('cancel_search',jsonb_build_object('id',public.moto_market('mine')->>'id','reason','route'));
  assert public.moto_market('mine')='{}'::jsonb;
+ perform set_config('request.jwt.claim.sub',d::text,true);
+ assert jsonb_array_length(public.moto_market('history'))=1;
+ assert public.moto_market('earnings')->>'gross'='0';
+ begin perform public.moto_market('recharge','{"cents":999}');raise exception 'minimum';exception when check_violation then null;end;
+ ref:=public.moto_market('recharge','{"cents":3000}')->>'id';
+ begin perform public.moto_credit_test(ref,3000,'123',d);raise exception 'acl';exception when insufficient_privilege then null;end;
  reset role;
+ assert public.moto_credit_test(ref,3000,'123',d);
+ assert public.moto_credit_test(ref,3000,'123',d);
+ assert (select sum(promo) from moto.entries where driver=d)=4000;
+ update moto.bonus_rules set enabled=true;
+ assert public.moto_market('recharge','{"cents":5000}')->>'bonus'='5000';
+ assert public.moto_market('recharge','{"cents":3000}')->>'bonus'='1500';
  assert (select sum(held) from moto.entries where driver=d)=0;
 end $$;
 select 'enrollment + replacement OK' result;

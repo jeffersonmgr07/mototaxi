@@ -37,7 +37,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <link href="./leaflet.css" rel="stylesheet">
 <link href="./city.css" rel="stylesheet">
 <script src="./leaflet.js"></script>
-<div id="city">
+<body class="accountView signedOut"><div id="city">
  <div id="terrain">
   <div id="map" aria-label="Mapa de recojo y destino"></div>
   <div id="nav"><button data-i="menu" id="menu" aria-label="Menú"></button><div id="brand"><img src="./icon.svg" width="29" alt="">Moto<span>Driver</span></div></div>
@@ -119,7 +119,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <label>Celular de contacto · Perú +51<input id="mobile" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9" required></label>
 <small id="verified">Tu celular no se usará para recuperar la cuenta.</small>
 <label><input type="checkbox" id="optPhone"> Compartir mi celular verificado para llamadas y WhatsApp desde la aceptación hasta iniciar el viaje.</label>
-<details><summary>Como conductor · Yape y Plin</summary><p>Opcional. Los números que indiques se mostrarán al pasajero desde la aceptación hasta finalizar o cancelar. Déjalos vacíos para ocultarlos.</p>
+<details id="wallet"><summary>Como conductor · Yape y Plin</summary><p>Opcional. Los números que indiques se mostrarán al pasajero desde la aceptación hasta finalizar o cancelar. Déjalos vacíos para ocultarlos.</p>
 <label>Yape<input id="yape" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label>
 <label>Plin<input id="plin" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label></details>
 <p>Entorno de ensayo sin viajes ni cobros reales. Guardamos tus datos en Supabase para gestionar el perfil, contacto y acceso al servicio. Solo el equipo autorizado revisa expedientes. Usa datos de ensayo.</p>
@@ -220,7 +220,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <section id="board" hidden></section>
 <section id="live" hidden><h2>Seguimiento del viaje</h2>
 <div id="tripMap"></div><button id="gps" hidden>Compartir GPS</button><button id="backgroundGps" hidden></button><small id="gpsNote"></small><div id="units"></div></section>
-<div id="balance" hidden>Disponible para comisiones<b id="available"></b><small id="held"></small></div>
+<div id="balance" hidden>Saldo disponible<b id="available"></b><small id="held"></small><button id="topUp">Recargar</button></div>
 <section id="active" hidden>
 <h2 id="status"></h2><p id="route"></p><strong id="pin"></strong>
 <div id="peer" hidden></div><label id="share">Código para el conductor<input readonly id="code"></label>
@@ -232,11 +232,11 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <form id="routeForm"><label>Recojo<input id="pickup" required minlength="3" maxlength="100" placeholder="Paradero Central"></label>
 <label>Destino<input id="destination" required minlength="3" maxlength="100" placeholder="Mercado"></label>
 <label>Pasajeros, incluidos niños<input id="count" type="number" min="1" max="3" required value="1"></label><button>Solicitar por S/ 3,00</button></form></section>
-<details id="driver"><summary>Solicitudes de viaje</summary>
+<section id="driver"><h2>Solicitudes de viaje</h2>
 <p id="application"></p><form id="apply" hidden><label>Placa ficticia<input required id="plate" pattern="[A-Za-z0-9\-]{5,10}" placeholder="TEST01"></label><button>Enviar solicitud</button></form>
-<button id="checkOffers" type="button">Buscar solicitudes</button>
+<button id="checkOffers" type="button">Conectarme</button><p role="status" id="availability">No se aceptan servicios</p>
 <small>Ubicaciones aproximadas. Actualización automática al activar la búsqueda.</small><div id="feed"></div><form id="accept"><label>Código del viaje<input id="ride" required></label><p>Tarifa S/ 3,00 · Comisión S/ 0,30 · Neto S/ 2,70</p><button>Aceptar viaje</button></form>
-</details></div>
+</section></div>
 <button class="alt" id="refresh">Actualizar estado</button>
 </div>
 </main><script type="module" src="./piloto.js"></script></html>

@@ -1,0 +1,76 @@
+export function workspace(api,run,refresh,money,address,labels,uid){
+ const rpc=(op,data={})=>api('/rest/v1/rpc/moto_market',{op,data})
+ const modal=document.createElement('dialog')
+ modal.id='driverSheet';document.body.append(modal)
+ const put=(tag,text,box=modal)=>{
+  const node=document.createElement(tag);node.textContent=text;box.append(node);return node
+ }
+ function open(view){
+  if(modal.open)return
+  modal.replaceChildren()
+  const close=put('button','Cerrar');close.className='alt';close.onclick=()=>modal.close()
+  put('h2',({history:'Historial de servicios',earnings:'Mis ingresos',topUp:'Recargar saldo'})[view])
+  const content=put('div','Cargando…')
+  modal.showModal()
+  const task=fn=>run(async()=>{
+   try{await fn()}catch{content.textContent='No se pudo completar la operación. Vuelve a intentarlo.'}
+  })
+  task(async()=>{
+   if(view==='history'){
+    let offset=0
+    const more=put('button','Ver más')
+    async function page(){
+     const rows=await rpc('history',{offset})
+     if(!offset)content.textContent=rows.length?'':'Todavía no tienes servicios.'
+     for(const t of rows){
+      const row=put('article','',content)
+      put('small',new Date(t.created_at).toLocaleString('es-PE',{timeZone:'America/Lima'}),row)
+      put('b',(labels[t.status]||t.status)+' · '+money(t.fare),row)
+      put('div',address(t.pickup)+' → '+address(t.destination),row)
+     }
+     offset+=rows.length;more.hidden=rows.length<30
+    }
+    more.onclick=()=>task(page);return page()
+   }
+   if(view==='earnings'){
+    const s=await rpc('earnings')
+    content.textContent=s.count+' servicios completados'
+    for(const [title,n] of [['Neto de hoy',s.today],['Total de tarifas',s.gross],['Comisiones',s.fees],['Total neto',s.gross-s.fees]]){
+     const row=put('article',title,content);put('b',money(n),row)
+    }
+    return
+   }
+   const rules=await rpc('bonuses'),key='mp-test:'+uid()
+   content.textContent='Mercado Pago · Solo pruebas, sin dinero real.'
+   const amount=put('input','');amount.type='number';amount.min=10;amount.max=500;amount.step='0.01';amount.value=10;amount.required=true;amount.setAttribute('aria-label','Monto en soles')
+   const hint=put('p','')
+   const cents=()=>Math.round(amount.valueAsNumber*100)
+   amount.oninput=()=>{
+    const n=cents(),rule=rules.find(r=>r.minimum<=n)
+    hint.textContent=amount.validity.valid?'Recibes '+money(n+Math.floor(n*(rule?.percent||0)/100)):'Ingresa entre S/ 10 y S/ 500.'
+   }
+   amount.oninput()
+   const pay=put('button','Continuar a Mercado Pago')
+   const check=put('button','Verificar recarga');check.hidden=!localStorage.getItem(key)
+   const note=put('p','');note.role='status'
+   pay.onclick=()=>task(async()=>{
+    if(!amount.reportValidity())return
+    const result=await api('/functions/v1/recarga',{cents:cents()})
+    if(!result.url)return note.textContent='Recargas aún no habilitadas.'
+    const url=new URL(result.url)
+    if(url.origin!=='https://sandbox.mercadopago.com.pe'||url.pathname!=='/checkout/v1/redirect')throw Error()
+    localStorage.setItem(key,result.ref);check.hidden=false
+    if(window.Vault)window.Vault.checkout(url.href)
+    else location.assign(url.href)
+   })
+   check.onclick=()=>task(async()=>{
+    const result=await api('/functions/v1/recarga',{ref:localStorage.getItem(key)})
+    if(!result.paid)return note.textContent='Todavía no hay un pago aprobado.'
+    localStorage.removeItem(key);check.hidden=true;note.textContent='Recarga de ensayo acreditada.'
+    await refresh()
+   })
+  })
+ }
+ document.getElementById('topUp').onclick=()=>open('topUp')
+ return open
+}

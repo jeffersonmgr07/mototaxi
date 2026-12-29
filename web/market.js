@@ -61,6 +61,7 @@ export function market(api,run,refresh,startNative){
   ride=''
  }
  function reset(){
+  lastSearch=null;locationFix=null;availability(false);$('proposal').hidden=true
   clearInterval(ticker);removePreview();automatic=false;rendered='';if(sheet.open)sheet.close();for(const m of maps)m.remove();maps=[];drafts.clear();dismissed.clear();subscribed=false;feedKey='';epoch++;clearInterval(timer);stop();selected.clear();owner='';previous='';signature=''
   board.hidden=live.hidden=true;board.replaceChildren();feed.replaceChildren();$('units').replaceChildren()
   $('gps').hidden=true;$('gpsNote').textContent=''
@@ -154,17 +155,19 @@ export function market(api,run,refresh,startNative){
   if(map.getSize().x&&pts.length&&(signature!==key||pts.some(p=>!map.getBounds().contains(p))))map.fitBounds(pts,{padding:[65,62],maxZoom:16})
   signature=map.getSize().x?key:''
  }
- let previewMap,previewKey='',rendered='',manualPrice=0,automatic=false,accepting=false
- const stage=$('fareMap'),sheet=$('cancelSheet')
+ let previewKey='',rendered='',manualPrice=0,automatic=false,accepting=false,lastSearch
+ const sheet=$('cancelSheet'),cls=document.body.classList,app=document.body.dataset.app
  function removePreview(){
-  previewMap?.remove();previewMap=null;previewKey='';stage.hidden=true
+  previewKey='';cls.remove('booking')
+  $('map').dispatchEvent(new CustomEvent('preview',{detail:null}))
  }
  function showPreview(a,b){
   const start=point(a),end=point(b)
   if(!start||!end)return removePreview()
-  if(previewKey===a+b&&previewMap.getSize().x){previewMap.invalidateSize();return}
-  removePreview();previewKey=a+b;stage.hidden=false
-  previewMap=routeMap(stage,start,end,true)
+  if(document.body.dataset.screen!=='market'||!cls.contains('accountView'))return
+  if(previewKey===a+b&&cls.contains('booking'))return
+  previewKey=a+b;cls.add('booking')
+  $('map').dispatchEvent(new CustomEvent('preview',{detail:[start,end]}))
  }
  function countdown(parent,expires,duration){
   const timer=put(parent,'time','')
@@ -174,6 +177,13 @@ export function market(api,run,refresh,startNative){
   tick()
  }
  function tick(){
+  let expired=false
+  for(const b of board.querySelectorAll('[data-bid]')){
+   const n=left(b.dataset.bid)
+   b.style.setProperty('--remaining',Math.min(100,n*100/Number(b.dataset.duration))+'%')
+   if(!n)expired=true
+  }
+  if(lastSearch&&(expired||!left(lastSearch.expires)))offers(lastSearch)
   for(const el of document.querySelectorAll('[data-until]')){
    const n=left(el.dataset.until)
    if(el.tagName==='PROGRESS')el.value=n
@@ -194,6 +204,7 @@ export function market(api,run,refresh,startNative){
   sheet.showModal()
  }
  function offers(s,force=false){
+  lastSearch=s.id?s:null
   board.hidden=!s.id
   if(!s.id){
    if(owner){owner='';board.replaceChildren();rendered='';automatic=false}
@@ -219,21 +230,22 @@ export function market(api,run,refresh,startNative){
   const key=JSON.stringify([s.id,s.offer,s.expires,!!left(s.expires),available])
   if(!force&&key===rendered)return
   rendered=key;board.replaceChildren()
+  board.classList.toggle('hasOffers',available.length>0)
   const heading=put(board,'div','');heading.className='clockline'
   put(heading,'h2',!left(s.expires)?'Búsqueda finalizada':available.length?'Elige tu mototaxi':'Buscando conductores')
   countdown(heading,s.expires,s.duration)
   if(s.replacement_of)put(board,'p','El conductor canceló. Buscamos un reemplazo.')
-  itinerary(board,s.pickup,s.destination)
+  if(!available.length)itinerary(board,s.pickup,s.destination)
   selected=new Set(available.filter(b=>selected.has(b.id)).map(b=>b.id))
   for(const b of available){
    const row=put(board,'article','');row.className='bidCard'
    const top=put(row,'div','');top.className='clockline'
-   put(top,'strong',money(b.price));countdown(top,b.expires,s.bid_duration)
+   put(top,'strong',money(b.price));put(top,'b',b.minutes?'≈ '+b.minutes+' min':'Llegada por confirmar')
    put(row,'span',b.price===s.offer?'Tu tarifa':'Contraoferta').className='fareTag'
    const person=put(row,'div','');person.className='who'
    put(person,'b',b.name.slice(0,1).toUpperCase())
    const info=put(person,'div','')
-   put(info,'b',b.name+(b.stars?'  ★ '+Number(b.stars).toFixed(2):''))
+   put(info,'b',b.name+(b.stars?'  ★ '+Number(b.stars).toFixed(2):' · Sin calificaciones'))
    put(info,'small',b.model+' · '+b.capacity+' plazas · '+b.trips+' viajes')
    const actions=put(row,'div','');actions.className='pairBtns'
    button(actions,'Rechazar',()=>run(async()=>{await rpc('decline',{id:s.id,bid:b.id});await poll()})).className='alt'
@@ -242,6 +254,8 @@ export function market(api,run,refresh,startNative){
     if(selected.has(b.id))selected.delete(b.id);else selected.add(b.id)
     offers(s,true)
    })
+   const accept=actions.lastElementChild
+   accept.dataset.bid=b.expires;accept.dataset.duration=s.bid_duration||60
   }
   const picked=available.filter(b=>selected.has(b.id))
   const total=picked.reduce((n,b)=>n+b.price,0),capacity=picked.reduce((n,b)=>n+b.capacity,0)
@@ -254,6 +268,7 @@ export function market(api,run,refresh,startNative){
     else if(picked.length>s.people)put(board,'p','Selecciona menos vehículos.')
     else button(board,'Confirmar '+picked.length+' · '+money(total),()=>run(()=>confirmBids(picked)))
    }
+   if(!available.length){
    put(board,'small',s.people+(s.people===1?' pasajero':' pasajeros')+' · Oferta por unidad '+money(s.offer))
    if(s.offer<s.maximum){
     manualPrice=Math.min(s.maximum,Math.max(s.offer,manualPrice))
@@ -267,16 +282,40 @@ export function market(api,run,refresh,startNative){
    if(s.people<=3){
     const toggle=put(board,'label','');toggle.className='automatic'
     const c=put(toggle,'input','');c.type='checkbox';c.checked=automatic
-    put(toggle,'span','Aceptar la primera oferta de '+money(s.offer)+' con plazas suficientes mientras vea esta pantalla')
+    put(toggle,'span','Aceptar automáticamente por '+money(s.offer))
     c.onchange=()=>{automatic=c.checked;if(automatic)poll()}
    }
   }
-  button(board,'Cancelar solicitud',()=>cancelSearch(s.id)).className='alt'
+  }
+  const cancel=button(board,'Cancelar solicitud',()=>cancelSearch(s.id));cancel.className='alt cancel'
+  if(available.length)board.prepend(cancel)
+  tickBars()
+ }
+ function tickBars(){
+  for(const b of board.querySelectorAll('[data-bid]'))b.style.setProperty('--remaining',Math.min(100,left(b.dataset.bid)*100/Number(b.dataset.duration))+'%')
+ }
+ let locationFix=null
+ function estimate(f){
+  const c=locationFix?.coords
+  if(!c||c.accuracy>150||Date.now()-locationFix.timestamp>90000)return null
+  const meters=L.latLng(c.latitude,c.longitude).distanceTo([f.lat,f.lon])
+  return Math.min(180,Math.max(1,Math.ceil(meters*1.3/250)))
+ }
+ function availability(on){
+  subscribed=on
+  $('checkOffers').textContent=on?'Desconectarme':'Conectarme'
+  $('availability').textContent=on?'En línea · Se aceptan servicios':'No se aceptan servicios'
+  $('availability').classList.toggle('online',on)
  }
  const drafts=new Map(),dismissed=new Set()
  let subscribed=false,feedKey='',maps=[]
  async function inbox(force=true){
+  const stamp=epoch
   const rows=await rpc('requests')
+  if(stamp!==epoch)return
+  if(!locationFix||Date.now()-locationFix.timestamp>60000)navigator.geolocation?.getCurrentPosition(p=>{
+   if(stamp===epoch&&subscribed)locationFix=p
+  },()=>{locationFix=null},{maximumAge:60000,timeout:5000})
   if(!subscribed)return
   const next=JSON.stringify(rows)
   if(!force&&next===feedKey)return
@@ -296,24 +335,25 @@ export function market(api,run,refresh,startNative){
    maps.push(routeMap(m,[f.lat,f.lon],[f.endlat,f.endlon],false))
    put(card,'small','Mapa aproximado · '+(f.mine?'Tu oferta '+money(f.mine):'Sugerido '+money(f.suggested)))
    const read=selector(card,Math.min(f.maximum,Math.max(f.offer,drafts.get(f.id)||f.mine||f.offer)),f.offer,f.maximum,v=>{drafts.set(f.id,v);send.textContent=v===f.offer?'Ofrecer su tarifa':'Enviar contraoferta'})
-   const act=op=>()=>run(async()=>{await rpc(op,{id:f.id,price:read()});await inbox()})
+   const act=op=>()=>run(async()=>{if(!subscribed)return;await rpc(op,{id:f.id,price:read(),minutes:estimate(f)});await inbox()})
    const send=button(card,f.mine?'Actualizar propuesta':'Ofrecer su tarifa',act('bid'))
    if(f.mine)button(card,'Retirar',act('withdraw')).className='alt'
    else button(card,'Descartar',()=>{dismissed.add(f.id);card.remove()}).className='alt'
   }
  }
  $('checkOffers').onclick=()=>run(async()=>{
-  subscribed=!subscribed
-  $('checkOffers').textContent=subscribed?'Pausar solicitudes':'Buscar solicitudes'
-  if(subscribed)await inbox()
-  else {feed.replaceChildren();feedKey='';dismissed.clear();for(const m of maps)m.remove();maps=[]}
+  if(!subscribed){
+   availability(true)
+   try{await inbox()}catch(e){availability(false);throw e}
+  }else {
+   await rpc('offline');availability(false);locationFix=null;feed.replaceChildren();feedKey='';dismissed.clear();for(const m of maps)m.remove();maps=[]}
  })
  async function poll(){
   if(document.hidden||loading||$('panel').hidden)return
   const stamp=epoch
   loading=true
   try{
-   const rows=await rpc('tracking')
+   const rows=(await rpc('tracking')).filter(t=>!app||!!t.me===(app==='driver'))
    if(stamp!==epoch)return
    const key=rows.map(t=>t.ride+t.status).sort().join()
    if($('contactDialog').open&&$('contactDialog').dataset.key!==key)$('contactDialog').close()
@@ -326,7 +366,7 @@ export function market(api,run,refresh,startNative){
    await track(rows)
    if(!rows.length){
     if(subscribed&&$('driver').open&&!$('driver').hidden)await inbox(false)
-    const s=await rpc('options')
+    const s=app==='driver'?{}:await rpc('options')
     if(stamp===epoch)offers(s)
    }else offers({})
    $('marketError').textContent=''
@@ -354,9 +394,9 @@ export function market(api,run,refresh,startNative){
   put(box,'small','Los conductores verán las referencias de recojo y llegada. Evita incluir datos privados.')
   button(box,'Buscar conductores',()=>run(async()=>{
    if(riders>3&&!confirm('Se necesitan al menos '+Math.ceil(riders/3)+' vehículos. ¿Buscar propuestas para todo el grupo?'))return
-   await rpc('post',{...data,price:get()});box.hidden=true;await poll();stage.scrollIntoView({block:'start'})
+   await rpc('post',{...data,price:get()});box.hidden=true;await poll();window.scrollTo(0,0)
   }))
-  button(box,'Volver al mapa',()=>{box.hidden=true;removePreview();$('goMap').click()}).className='alt'
-  stage.scrollIntoView({block:'start'})
+  button(box,'Cancelar solicitud',()=>{box.hidden=true;removePreview();$('goMap').click()}).className='alt'
+  window.scrollTo(0,0)
  }}
 }
