@@ -11,10 +11,10 @@ umask 077
 store="$RUNNER_TEMP/motodriver.jks"
 trap 'rm -f "$store"' EXIT
 if [[ ${CHECK_ONLY:-} == yes ]]; then
- channel=ensayo092
+ channel=ensayo093
  PASS=$(openssl rand -hex 24)
  export PASS
- keytool -genkeypair -alias pilot -keyalg RSA -keysize 3072 -validity 365 -keystore "$store" -storepass:env PASS -keypass:env PASS -dname "CN=MotoDriver 0.9.2 Ensayo"
+ keytool -genkeypair -alias pilot -keyalg RSA -keysize 3072 -validity 365 -keystore "$store" -storepass:env PASS -keypass:env PASS -dname "CN=MotoDriver 0.9.3 Ensayo"
 else
  channel=piloto
  : "${ANDROID_KEYSTORE_BASE64:?Missing signing key}" "${PASS:?Missing password}"
@@ -22,17 +22,17 @@ else
  unset ANDROID_KEYSTORE_BASE64
 fi
 for role in passenger driver; do
- title=Pasajero
- if [ "$role" = driver ]; then title=Conductor; fi
+ title=Pasajero; label="Moto Driver"
+ if [ "$role" = driver ]; then title=Conductor; label="Conductor Moto Driver"; java -Djava.awt.headless=true android/DriverIcon.java build/res/drawable/icon.png; fi
  cat >build/AndroidManifest.xml <<MANIFEST
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pe.mototaxi.$channel.$role" android:versionCode="11" android:versionName="0.9.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pe.mototaxi.$channel.$role" android:versionCode="12" android:versionName="0.9.3">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
  <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
  $(if [ "$role" = driver ]; then echo '<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>'; fi)
- <application android:label="MotoDriver $title · 0.9.2" android:icon="@drawable/icon" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+ <application android:label="$label" android:icon="@drawable/icon" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
   $(if [ "$role" = driver ]; then echo '<service android:name="pe.mototaxi.test.TripGps" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="location"/>'; fi)
   <activity android:name="pe.mototaxi.test.MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
