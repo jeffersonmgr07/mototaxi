@@ -28,10 +28,10 @@ jobs:
           path: |
             out/*.apk
             out/SHA256SUMS.txt
-      - name: Publicar prueba v0.4 una sola vez
+      - name: Publicar prueba v0.5 una sola vez
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view piloto-v0.4 >/dev/null 2>&1; then
-            gh release create piloto-v0.4 out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Mototaxi 0.4 · Prueba Android" --notes "Android 8+ con WebView actualizado. Correo y perfil sin SMS. Google pendiente de configuración. Sin viajes ni dinero reales. Firma temporal, puede requerir desinstalar antes de cambiar de versión."
+          if ! gh release view piloto-v0.5 >/dev/null 2>&1; then
+            gh release create piloto-v0.5 out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "MotoDriver 0.5 · Prueba Android" --notes "Android 8+ con WebView actualizado. Mapa y registro de conductor. Usa solo documentos ficticios. GPS y Google requieren prueba en dispositivo. Sin viajes ni dinero reales. Firma temporal, puede requerir desinstalar antes de cambiar de versión."
           fi

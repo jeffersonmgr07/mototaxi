@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+const html=readFileSync('web/index.html','utf8')
+assert.equal(html,readFileSync('web/piloto.html','utf8'))
+const ids=Array.from(html.matchAll(/ id="([^"]+)"/g),m=>m[1])
+assert.equal(ids.length,new Set(ids).size)
+const src=readFileSync('web/city.js','utf8')
+for(const [,id] of src.matchAll(/\$\('([^']+)'\)/g))assert(ids.includes(id),id)
+for(const name of ['Marketplace','Ciudad a Ciudad','Flete'])assert(!src.includes(name))
+for(const name of ['city.js','steps.js','city.css','leaflet.js','leaflet.css','session.js'])assert(readFileSync('web/'+name).length>0)
+const {point,coords,encode,valid,plaza}=await import('data:text/javascript;base64,'+Buffer.from(src+'\nexport {point,coords,encode,valid,plaza}').toString('base64'))
+assert(valid(plaza))
+assert(!valid({...plaza,lng:NaN}))
+assert.equal(coords(plaza),'-12.22991, -76.85946')
+assert(encode({...plaza,name:'a'.repeat(100)}).length<=100)
+assert.notEqual(encode(plaza),encode({...plaza,lat:point(plaza)[0]+0.004}))
+console.log('Map pages, controls, assets and trip serialization OK')
