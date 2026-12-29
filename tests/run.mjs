@@ -19,6 +19,8 @@ try {
  console.log((await db.exec(readFileSync("tests/identity.sql","utf8"))).flatMap(r=>r.rows))
  await db.exec(readFileSync("supabase/postgis/20261229120000_market.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261229124500_calibration.sql","utf8"))
+ await db.exec(readFileSync("supabase/postgis/20261229140000_phase09.sql","utf8"))
+ console.log((await db.exec(readFileSync("tests/phase09.sql","utf8"))).flatMap(r=>r.rows))
  console.log((await db.exec(readFileSync("tests/market.sql","utf8"))).flatMap(r=>r.rows))
  console.log((await db.exec(readFileSync('tests/pilot.sql','utf8'))).flatMap(r=>r.rows))
 } catch(e){console.error(e.message,e.where,e.position);process.exitCode=1} finally {await db.close()}

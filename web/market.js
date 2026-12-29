@@ -85,7 +85,11 @@ export function market(api,run,refresh){
    if(t.fix){
     const pos=L.latLng(t.fix.lat,t.fix.lon),target=point(t.status==='started'?t.destination:t.pickup)
     dot(pos,t.plate,'#159969')
-    put(card,'small',(target?Math.round(pos.distanceTo(target))+' m en línea recta · ':'')+'GPS '+new Date(t.fix.seen).toLocaleTimeString('es-PE'))
+    if(target&&t.status!=='arrived'&&Date.now()-Date.parse(t.fix.seen)<60000){
+     const minutes=Math.max(1,Math.ceil(pos.distanceTo(target)*1.3/250))
+     put(card,'b',(t.status==='started'?'Llegada al destino':'Llegada al recojo')+' en aprox. '+minutes+' min')
+    }
+    put(card,'small','GPS '+new Date(t.fix.seen).toLocaleTimeString('es-PE'))
    }else put(card,'small','Sin señal GPS reciente')
    if(!t.me){
     button(card,'Contacto y pago',()=>run(async()=>{
@@ -111,8 +115,10 @@ export function market(api,run,refresh){
   board.replaceChildren()
   if(!s.id)return
   if(owner!==s.id){owner=s.id;selected.clear()}
+  if(s.replacement_of)put(board,'p','El conductor canceló. Buscamos un reemplazo con tu oferta original.')
   put(board,'h2','Ofertas · '+left(s.expires)+' s')
   put(board,'p',s.pickup.split(' (')[0]+' → '+s.destination.split(' (')[0])
+  put(board,'small','Tiempo de llegada disponible cuando el conductor comparta su GPS.')
   put(board,'small',s.people+' pasajeros · '+money(s.offer)+' por unidad')
   const available=s.bids.filter(b=>left(b.expires)>0)
   selected=new Set(available.filter(b=>selected.has(b.id)).map(b=>b.id))
@@ -203,11 +209,13 @@ export function market(api,run,refresh){
  async plan(pickup,destination,riders){
   const data={pickup,destination,riders},s=await rpc('preview',data)
   const box=$('proposal');box.replaceChildren();box.hidden=false
-  put(box,'h2','Tu oferta por mototaxi')
+  put(box,'h2','Confirma tu viaje')
+  put(box,'p',pickup.split(' (')[0]+' → '+destination.split(' (')[0])
+  put(box,'b','Oferta por mototaxi')
   put(box,'p',riders+' pasajeros · Mínimo '+Math.ceil(riders/3)+' unidades')
   put(box,'small','Referencia '+money(s.price)+' · De '+money(s.low)+' a '+money(s.high))
   const get=selector(box,s.price,s.low,s.high)
-  button(box,'Buscar conductores',()=>run(async()=>{
+  button(box,'Solicitar',()=>run(async()=>{
    if(riders>3&&!confirm('Se necesitan al menos '+Math.ceil(riders/3)+' vehículos. ¿Buscar propuestas para todo el grupo?'))return
    await rpc('publish',{...data,price:get()});box.hidden=true;await poll();board.scrollIntoView({block:'center'})
   }))

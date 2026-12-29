@@ -156,3 +156,26 @@ dialog::backdrop{background:#06160f70}
 #contactDialog{width:min(96%,400px)}
 #marketError{color:#8d3328}
 #references article{margin:12px 0;background:#f1f5e9;border-radius:16px;padding:15px}#bench select{display:block;width:100%;padding:12px;background:white;border:1px solid #ccd4c1;border-radius:12px}
+#info:empty,#estimate:empty{display:none}
+#capacity{display:inline-flex;padding:7px 13px;background:#edf4df;color:#425c2a;font-size:14px;font-weight:650;border-radius:20px;margin:6px auto 14px}
+#order{font-size:18px}
+#login #intro{font-size:30px;margin:28px 0 6px}
+main #login #google{background:white;color:#1f1f1f;border:1px solid #747775;border-radius:26px;gap:12px;font:500 15px Roboto,Arial,sans-serif}
+#google svg{width:20px;height:20px}
+.or{display:flex;gap:12px;align-items:center;color:#656b62;font-size:14px;margin:20px 0}
+.or:before,.or:after{content:"";background:#dfe4da;height:1px;flex:1}
+#credentials label{font-weight:600;margin-top:14px}
+#credentials input{font-size:16px;background:#f4f5f0}
+#credentials #forgot{background:white;color:var(--green);font-size:14px;margin:0}
+#signButton,#proposal button:not(.alt):not(.riderBar button){min-height:52px;background:var(--green);color:white}
+#changeLogin{background:var(--light);color:var(--green);margin-top:0}
+#footer{text-align:center;padding:22px 0;font-size:14px}
+.accountView[data-screen=access] #account,.accountView[data-screen=market] #account>:not(#panel),.accountView[data-screen=market] #panel>:is(#request,#driver,#balance),.accountView[data-screen=market] #panel:has(#proposal:not([hidden])) #ratings{display:none}
+#accessInfo,#proposal,#board{padding:22px 4px}
+#accessInfo h2,#proposal h2,#board h2{font-size:26px;letter-spacing:-.7px}
+#proposal>p:first-of-type,#accessRoute{background:#f2f5ed;color:var(--ink);font-weight:600;padding:16px;border-radius:16px}
+#proposal small{display:block;margin:8px 0}
+#proposal .riderBar{background:#f6f7f4;padding:12px;border-radius:18px}
+.accountView[data-screen=driver] #panel[data-enabled=true] #request{display:none}
+#board>small,#units article>b{display:block;margin:8px 0}
+#units article>b:nth-of-type(2){color:#365826}

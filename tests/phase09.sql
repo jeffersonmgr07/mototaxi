@@ -1,0 +1,34 @@
+begin;
+do $$
+declare p uuid:=gen_random_uuid();d uuid:=gen_random_uuid();s uuid;b uuid;r uuid;
+begin
+ insert into auth.users(id,email,email_confirmed_at) values(p,'p@example.org',now()),(d,'D@example.org',null);
+ insert into moto.trial_access(email,plate) values('d@example.org','MDT901');
+ insert into moto.contacts(id,given_name,surname,phone) values(p,'Test','User','+51900000111'),(d,'Test','Driver','+51900000112');
+ assert not exists(select from moto.testers where id=d);
+ assert not exists(select from moto.drivers where id=p);
+ perform set_config('request.jwt.claim.sub',d::text,true);
+ update auth.users set email_confirmed_at=now() where id=d;
+ update moto.contacts set given_name='Demo' where id=d;
+ perform moto.enroll(d);
+ assert (select count(*) from moto.entries where driver=d)=1;
+ set local role authenticated;
+ begin perform moto.enroll(p);raise exception 'ACL';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',p::text,true);
+ s:=public.moto_market('publish','{"pickup":"A (-12.23000, -76.86000)","destination":"B (-12.24000, -76.85000)","riders":1,"price":300}')->>'id';
+ perform set_config('request.jwt.claim.sub',d::text,true);
+ perform public.moto_market('bid',jsonb_build_object('id',s,'price',300));
+ perform set_config('request.jwt.claim.sub',p::text,true);
+ b:=public.moto_market('mine')->'bids'->0->>'id';
+ perform public.moto_market('confirm',jsonb_build_object('id',s,'bids',array[b]));
+ r:=public.moto_market('tracking')->0->>'ride';
+ perform set_config('request.jwt.claim.sub',d::text,true);
+ perform public.mototaxi('cancel',r);
+ assert public.moto_market('feed')='[]'::jsonb;
+ perform set_config('request.jwt.claim.sub',p::text,true);
+ assert (public.moto_market('mine')->>'replacement_of')::uuid=r;
+ reset role;
+ assert (select sum(held) from moto.entries where driver=d)=0;
+end $$;
+select 'enrollment + replacement OK' result;
+rollback;

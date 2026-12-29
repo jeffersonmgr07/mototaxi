@@ -85,6 +85,8 @@ async function update(action='view',a='',b='',id=trip){
   btn.hidden=btn.dataset.action==='cancel'?(!open||s.status==='started'):s.passenger||btn.dataset.action!==next[s.status]
  })
  el('request').hidden=el('driver').hidden=!!open
+ el('panel').dataset.enabled=String(s.application==='approved')
+ if(s.application==='approved')el('onboard').hidden=true
  el('balance').hidden=s.application!=='approved'
  el('available').textContent=money(s.available)
  el('held').textContent='Promocional '+money(s.promo)+' · Retenido '+money(s.held)
@@ -100,24 +102,47 @@ function role(driver){
  if(!native)sessionStorage.setItem('mode',driver?'driver':'passenger')
  el('passenger').setAttribute('aria-pressed',String(!driver))
  el('driverTab').setAttribute('aria-pressed',String(driver))
- el('intro').textContent=driver?'Sal a conducir':'¿A dónde vamos?'
- el('demo').textContent=driver?'Probar como conductor →':'Probar como pasajero →'
- el('demo').href='./demo.html#'+(driver?'driver':'passenger')
+ el('intro').textContent=el('signButton').value==='register'?'Crea tu cuenta':'Inicia sesión'
+ el('hint').textContent=driver?'Accede a tu cuenta de conductor.':'Ingresa para continuar con tu viaje.'
 }
 el('passenger').onclick=()=>role(false)
 el('driverTab').onclick=()=>role(true)
 role(new URLSearchParams(location.search).get('role')==='driver'||(!native&&sessionStorage.getItem('mode')==='driver'))
 el('fields').addEventListener('ready',()=>steps(el('fields')))
+async function orderRoute(a,b,n){
+ sessionStorage.setItem('returnToOrder','1')
+ if(!el('consent').checked||!el('mobile').value){
+  account('personal')
+  return 'Completa tu perfil una sola vez para solicitar el viaje.'
+ }
+ if(el('panel').hidden){
+  account('access')
+  el('accessRoute').textContent=a.split(' (')[0]+' → '+b.split(' (')[0]
+  return
+ }
+ account('market')
+ el('proposal').hidden=true
+ if(!el('active').hidden)return
+ const pending=await api('/rest/v1/rpc/moto_market',{op:'mine',data:{}})
+ sessionStorage.removeItem('returnToOrder')
+ if(pending.id){exchange.start();return 'Ya tienes una búsqueda. Puedes continuarla o cancelarla.'}
+ await exchange.plan(a,b,n)
+}
+el('returnPlan').onclick=()=>el('goMap').click()
+el('retryAccess').onclick=()=>run(openAccount)
 function account(view){
+ if(view==='market'&&token&&el('panel').hidden)view='access'
+ el('accessInfo').hidden=view!=='access'
+ document.body.dataset.screen=view
  document.body.classList.add('accountView')
  const isDriver=native?window.Vault.role()==='driver':view==='driver'
  role(isDriver)
- el('onboard').hidden=!isDriver||!el('consent').checked
+ el('onboard').hidden=!isDriver||!el('consent').checked||el('panel').dataset.enabled==='true'
  el('driver').open=isDriver
  if(view==='personal'||view==='security')el(view).open=true
  window.scrollTo(0,0)
  if(token){
-  const target=view==='market'?'panel':view==='personal'?'personal':view==='driver'&&!el('onboard').hidden?'onboard':view==='security'?'security':!el('active').hidden?'active':'name'
+  const target=view==='market'?'panel':view==='personal'?'personal':view==='driver'&&el('active').hidden&&el('panel').dataset.enabled==='true'?'checkOffers':view==='driver'&&!el('onboard').hidden?'onboard':view==='security'?'security':!el('active').hidden?'active':'name'
   el(target).scrollIntoView({block:target==='personal'?'start':'center'})
  }
 }
@@ -125,9 +150,7 @@ try{
  syncCity=city({account,native,quote:territory(api,run),
  history:async()=>(await api('/rest/v1/rpc/moto_my_trips',{})).map(t=>({...t,state:labels[t.status]})),
  plan:data=>dispatch('plan',data),
- request:(a,b,n)=>{
-  account('trip');run(()=>exchange.plan(a,b,n))
- }})
+ request:(a,b,n)=>run(()=>orderRoute(a,b,n))})
 }catch{account('login');el('goMap').hidden=true}
 if(location.search.includes('error=')||location.hash.includes('error=')||driving)account(driving?'driver':'login')
 
@@ -154,7 +177,9 @@ async function openAccount(){
  userId=session.user.id
  const tester=await renderAccount(driving)
  if(tester){await update();exchange.start()}
- syncCity(userId)
+ const route=syncCity(userId)
+ if(route&&sessionStorage.getItem('returnToOrder')&&!driving&&el('newPassword').hidden)return orderRoute(...route)
+ if(!driving&&!el('personal').open&&el('active').hidden&&el('newPassword').hidden&&document.body.dataset.screen==='login')el('goMap').click()
  if(el('personal').open||!el('active').hidden||driving||!el('newPassword').hidden)account(driving?'driver':'trip')
 }
 const act=task=>run(task)
@@ -168,7 +193,7 @@ for(const [form,task] of Object.entries({
 }))el(form).onsubmit=e=>{e.preventDefault();run(task)}
 document.querySelectorAll('[data-action]').forEach(btn=>btn.onclick=()=>run(()=>update(btn.dataset.action,el('passcode').value)))
 auth.onAuthStateChange((event,session)=>{
- if(event==='SIGNED_OUT'){reset();sessionStorage.removeItem('city-draft');sessionStorage.removeItem('mode');location.replace(location.pathname)}
+ if(event==='SIGNED_OUT'){reset();sessionStorage.removeItem('returnToOrder');sessionStorage.removeItem('city-draft');sessionStorage.removeItem('mode');location.replace(location.pathname)}
  if(event==='PASSWORD_RECOVERY'){el('newPassword').hidden=false;account('security')}
  if(session)token=session.access_token
 })

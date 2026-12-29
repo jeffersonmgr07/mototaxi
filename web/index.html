@@ -5,7 +5,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#19251f">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg">
-<title>MotoDriver · Pruebas en Pachacámac</title>
+<title>MotoDriver</title>
 <style>[hidden]{display:none!important}
 *{box-sizing:border-box}body{margin:0;background:#f5f6f3;color:#19251f;font:16px/1.45 system-ui}
 main,header{max-width:490px;margin:auto;padding:18px}header,.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -48,7 +48,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
  </div>
  <div id="sheet">
   <div id="home">
-   <div class="between"><small id="place">Pachacámac</small><small class="tag">Piloto · S/ 3,00</small></div>
+   <div class="between"><small id="place">Pachacámac</small></div>
    <button id="where" data-i="search">¿A dónde vamos?</button>
    <div id="recent"></div>
   </div>
@@ -75,25 +75,26 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
  <form id="query"><input id="address" type="search" required minlength="3" maxlength="68" placeholder="Calle, número o lugar" aria-label="Dirección"><button data-i="search" aria-label="Buscar"></button></form>
  <button class="row" id="choose" data-i="pin">Elegir en el mapa</button>
  <div id="results" aria-live="polite"></div>
- <small>Al buscar, se envía el texto a Photon. Mapa de OpenStreetMap. Usa lugares públicos en el piloto.</small>
+ <small>Al buscar, se envía el texto a Photon. Mapa de OpenStreetMap.</small>
 </dialog>
 <dialog id="list"><div class="between"><h2 id="listTitle"></h2><button class="plain" data-i="close" aria-label="Cerrar" id="closeList"></button></div><div id="items"></div></dialog>
-<header><button id="goMap" class="plain" data-i="back">Mapa</button><b>MotoDriver</b><small>Pachacámac · Piloto</small></header>
+<header><button id="goMap" class="plain" data-i="back">Mapa</button><b>MotoDriver</b></header>
 <main><div role="status" id="msg"></div>
 <p id="loading">Restaurando sesión…</p><section id="login" hidden>
 
 <div id="tabs"><button id="passenger">Soy pasajero</button><button id="driverTab">Soy conductor</button></div>
-<h1 id="intro">¿A dónde vamos?</h1>
-<p id="hint">Usa Google o tu correo. Agrega tu celular al completar el perfil.</p>
-<button id="google">Continuar con Google</button>
+<h1 id="intro">Inicia sesión</h1>
+<p id="hint">Ingresa para continuar con tu viaje.</p>
+<button id="google"><svg viewBox="0 0 18 18" aria-hidden="true" width="18" height="18"><path fill="#4285F4" d="M17.64 9.205c0-.639-.057-1.252-.164-1.841H9v3.482h4.844a4.14 4.14 0 0 1-1.796 2.716v2.258h2.909c1.702-1.567 2.683-3.875 2.683-6.615Z"/><path fill="#34A853" d="M9 18c2.43 0 4.468-.806 5.957-2.18l-2.91-2.258c-.805.54-1.835.859-3.047.859-2.344 0-4.329-1.583-5.036-3.711H.957v2.332A9 9 0 0 0 9 18Z"/><path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.594.102-1.17.282-1.71V4.958H.957A9 9 0 0 0 0 9c0 1.452.348 2.827.957 4.042Z"/><path fill="#EA4335" d="M9 3.579c1.321 0 2.507.454 3.44 1.346l2.582-2.58C13.463.891 11.426 0 9 0A9 9 0 0 0 .957 4.958L3.964 7.29C4.671 5.162 6.656 3.579 9 3.579Z"/></svg>Continuar con Google</button>
 <button id="keyLogin" hidden class="alt">Usar una llave de acceso</button>
-<details id="mail"><summary>Continuar con correo</summary>
+<div id="mail"><div class="or">o con tu correo</div>
 <form id="credentials">
-<label>Correo<input type="email" autocomplete="email" id="email" required maxlength="254"></label>
+<label>Correo electrónico<input placeholder="tu@correo.com" type="email" autocomplete="email" id="email" required maxlength="254"></label>
 <label>Contraseña<input id="password" type="password" autocomplete="current-password" required maxlength="100"></label>
-<button value="enter">Ingresar</button><button class="alt" value="register">Crear cuenta</button>
+<label id="repeatRow" hidden>Repite tu contraseña<input type="password" id="repeatPassword" autocomplete="new-password" maxlength="100"></label>
+<button id="signButton" value="enter">Iniciar sesión</button>
 <button type="button" class="alt" id="forgot">Recuperar contraseña</button>
-</form></details>
+</form><button id="changeLogin" class="alt" type="button">Regístrate</button></div>
 <form id="auth" hidden>
 <div id="number"><label for="cell">Número de celular</label><div id="phone"><span>🇵🇪 +51</span><input id="cell" type="tel" autocomplete="tel-national" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9" placeholder="987654321" required></div></div>
 <label id="challenge" hidden>Código del SMS<input autocomplete="one-time-code" inputmode="numeric" id="otp" pattern="[0-9]{6}" maxlength="6" disabled></label>
@@ -102,9 +103,8 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 </form>
 </section>
 
-<div id="try"><a id="demo" href="./demo.html#passenger">Probar como pasajero →</a>
-<small>Demo sin SMS · Viajes y saldos simulados</small>
-<footer id="footer"><a href="/descargas/">Centro de descargas · Android y web</a></footer></div>
+<div id="try"><footer id="footer"><a href="/descargas/">Centro de descargas · Android y web</a></footer></div>
+<section id="accessInfo" hidden><h2>Tu ruta está lista</h2><p id="accessRoute"></p><p>Esta cuenta aún no tiene acceso a las solicitudes de ensayo. El operador debe habilitarla. Tu selección se conserva en esta pestaña.</p><button id="retryAccess">Comprobar acceso</button><button id="returnPlan" class="alt">Volver al mapa</button></section>
 <div id="account" hidden>
 <div class="line"><strong id="name"></strong><a href="#" id="logout">Salir</a></div>
 <form id="newPassword" hidden><label>Nueva contraseña<input type="password" id="replacement" autocomplete="new-password" minlength="12" required></label><button>Guardar contraseña</button></form>
@@ -122,7 +122,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <details><summary>Como conductor · Yape y Plin</summary><p>Opcional. Los números que indiques se mostrarán al pasajero desde la aceptación hasta finalizar o cancelar. Déjalos vacíos para ocultarlos.</p>
 <label>Yape<input id="yape" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label>
 <label>Plin<input id="plin" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label></details>
-<p>Prueba cerrada. No hay viajes ni cobros reales. Guardamos tus datos en Supabase para gestionar el perfil, contacto y acceso al piloto. Solo el equipo autorizado revisa expedientes. Usa datos de ensayo.</p>
+<p>Entorno de ensayo sin viajes ni cobros reales. Guardamos tus datos en Supabase para gestionar el perfil, contacto y acceso al servicio. Solo el equipo autorizado revisa expedientes. Usa datos de ensayo.</p>
 <label><input type="checkbox" id="consent" style="width:auto" required> Acepto estas condiciones de prueba y el uso descrito de mis datos.</label><button>Guardar perfil</button></form></details>
 <details id="security"><summary>Seguridad y sesiones</summary>
 <button id="lock" hidden></button>
@@ -133,7 +133,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <section id="onboard" hidden><h2>Registro de conductor</h2><p id="progress"></p>
 <form id="evidence"><small>Solo documentos ficticios. JPG, PNG o PDF de hasta 4 MB por archivo.</small>
 <div id="fields"></div><button value="draft" formnovalidate class="alt">Guardar borrador</button><button value="submit">Enviar a revisión</button></form></section>
-<section id="review" hidden><h2>Revisión del piloto</h2><details id="bench"><summary>Calibración de rutas</summary>
+<section id="review" hidden><h2>Panel de operaciones</h2><details id="bench"><summary>Calibración de rutas</summary>
 <p>Las referencias y observaciones no habilitan zonas ni se contabilizan como viajes. Registra los sentidos por separado.</p>
 <form id="sample">
 <label>Sector<select name="sector" id="district"><option>Pachacámac</option><option>Manchay</option><option>Lima</option></select></label>
@@ -222,11 +222,11 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <button data-action="arrive">Marcar llegada</button><button data-action="start">Validar PIN e iniciar</button>
 <button data-action="finish">Terminar viaje</button><button data-action="cancel" class="alt">Cancelar viaje</button>
 </section>
-<div id="ratings"></div><section id="request"><h2>Prueba individual por código</h2><p>Para negociar o pedir varias unidades, elige los puntos en el mapa.</p>
+<div id="ratings"></div><section id="request"><h2>Servicio por código</h2><p>Para negociar o pedir varias unidades, elige los puntos en el mapa.</p>
 <form id="routeForm"><label>Recojo<input id="pickup" required minlength="3" maxlength="100" placeholder="Paradero Central"></label>
 <label>Destino<input id="destination" required minlength="3" maxlength="100" placeholder="Mercado"></label>
 <label>Pasajeros, incluidos niños<input id="count" type="number" min="1" max="3" required value="1"></label><button>Solicitar por S/ 3,00</button></form></section>
-<details id="driver"><summary>Conducir en la prueba</summary>
+<details id="driver"><summary>Solicitudes de viaje</summary>
 <p id="application"></p><form id="apply" hidden><label>Placa ficticia<input required id="plate" pattern="[A-Za-z0-9\-]{5,10}" placeholder="TEST01"></label><button>Enviar solicitud</button></form>
 <button id="checkOffers" type="button">Buscar solicitudes</button>
 <small>Ubicaciones aproximadas. Actualización automática al activar la búsqueda.</small><div id="feed"></div><form id="accept"><label>Código del viaje<input id="ride" required></label><p>Tarifa S/ 3,00 · Comisión S/ 0,30 · Neto S/ 2,70</p><button>Aceptar viaje</button></form>

@@ -44,7 +44,8 @@ export function city({account,request,history,native,quote,plan}){
  function capacity(){
   $('riders').textContent=riders
   const total=Math.ceil(riders/3)
-  $('capacity').textContent=riders>3?'Mínimo '+total+' mototaxis · S/ '+(total*(price||300)/100).toFixed(2)+' estimado. · Sujeto a las plazas y ofertas.':coverage||'Hasta 3 por mototaxi, según autorización.'
+  $('capacity').textContent=(total===1?'Se solicitará ':'Se solicitarán ')+String(total).padStart(2,'0')+(total===1?' mototaxi':' mototaxis')
+  $('info').textContent=coverage
   $('order').hidden=coverage==='Puntos fuera de cobertura.'
  }
  $('less').onclick=()=>{riders=Math.max(1,riders-1);capacity()}
@@ -154,12 +155,10 @@ export function city({account,request,history,native,quote,plan}){
     if(uid&&quote)quote(pickup,dest).then(q=>{
      if(ticket!==current)return
      price=q.price||0;capacity()
-     $('estimate').textContent=q.price?'Referencia por zona S/ '+(q.price/100).toFixed(2)+' · Solo simulación':'Sin tarifa zonal verificada · Solo prueba'
+     $('estimate').textContent=q.price?'Tarifa sugerida · S/ '+(q.price/100).toFixed(2):''
     }).catch(()=>{})
    }
-   const distance=map.distance(point(pickup),point(dest))
-   $('info').textContent=distance<10?'Elige dos puntos distintos.':(distance/1000).toFixed(1)+' km en línea recta · Arrastra los marcadores para ajustar.'
-   $('order').textContent=!uid?'Iniciar sesión para solicitar':$('panel').hidden?'Ver acceso al piloto':!$('active').hidden?'Ver viaje en curso':'Elegir mi oferta'
+   $('order').textContent='Solicitar'
   }
   if(redraw)draw()
  }
@@ -213,26 +212,18 @@ export function city({account,request,history,native,quote,plan}){
   box.textContent='Buscando en Lima…'
   const timeout=setTimeout(()=>ac.abort(),10000)
   try{
-   const url=new URL('https://photon.komoot.io/api/')
-   url.search=new URLSearchParams({q,lat:plaza.lat,lon:plaza.lng,bbox:'-77.35,-12.65,-76.45,-11.6',limit:6})
-   const response=await fetch(url,{signal:ac.signal})
-   if(!response.ok)throw Error()
-   const {features}=await response.json()
+   const hits=await searchLocal(q,pickup,ac.signal)
    if(search!==ac)return
    box.replaceChildren()
-   for(const {properties:v,geometry:g} of features){
-    const [lng,lat]=g.coordinates
-    const name=v.name||[v.street,v.housenumber].filter(Boolean).join(' ')
-    const p={lat,lng,name,detail:[v.name?v.street:null,v.district,v.city].filter(Boolean).join(', ')}
-    if(name&&valid(p))row(box,'pin',name,p.detail||'Ver en el mapa',()=>select(p))
-   }
+   for(const p of hits)row(box,'pin',p.name,p.detail||'Ver en el mapa',()=>select(p))
    if(!box.childElementCount)box.textContent='Sin resultados. Prueba otra calle o elige en el mapa.'
   }catch{if(search===ac)box.textContent='Buscador no disponible. Elige el punto en el mapa.'}
   finally{clearTimeout(timeout)}
  }
  $('order').onclick=()=>{
   if(map.distance(point(pickup),point(dest))<10)return tell('Elige dos puntos distintos.')
-  if(!uid||$('panel').hidden||!$('active').hidden)return account('trip')
+  if(!uid){keepPlan();sessionStorage.setItem('returnToOrder','1');return account('login')}
+  if(!$('active').hidden)return account('market')
   request(encode(pickup),encode(dest),riders)
  }
  function list(title){
@@ -310,7 +301,7 @@ export function city({account,request,history,native,quote,plan}){
   const r=d.getBoundingClientRect()
   if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()
  })
- $('goMap').onclick=()=>{document.body.classList.remove('accountView');show(dest?'plan':'home')}
+ $('goMap').onclick=()=>{sessionStorage.removeItem('returnToOrder');document.body.classList.remove('accountView');show(dest?'plan':'home')}
  show(dest?'plan':'home')
  return id=>{
   if(uid!==id){
@@ -321,5 +312,40 @@ export function city({account,request,history,native,quote,plan}){
 
   }
   show(dest?'plan':'home')
+  return dest?[encode(pickup),encode(dest),riders]:null
  }
+}
+
+const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
+export function street(q){
+ return plain(q).replace(/^(?:[gj]iron|jr|jir|av|avda|avenida|calle|cl|psje|pasaje)(?:[.]|\s)+/,'').replace(/\s+/g,' ').trim()
+}
+export async function searchLocal(q,anchor,signal){
+ const base=street(q)||q
+ const canonical=q.replace(/^(?:gir[oó]n|jr|jir)\.?\s+/i,'Jirón ')
+ const lat=+anchor.lat.toFixed(2),lon=+anchor.lng.toFixed(2)
+ const local=[lon-.048,lat-.048,lon+.048,lat+.048].map(n=>n.toFixed(3)).join(',')
+ const all=new Map()
+ async function find(term,bbox){
+  const url=new URL('https://photon.komoot.io/api/')
+  url.search=new URLSearchParams({q:term,lat,lon,bbox,limit:15})
+  const r=await fetch(url,{signal,referrerPolicy:'no-referrer'})
+  if(!r.ok)throw Error()
+  for(const {properties:v,geometry:g} of (await r.json()).features){
+   const [lng,y]=g.coordinates
+   const name=v.name||[v.street,v.housenumber].filter(Boolean).join(' ')
+   const detail=[...new Set([v.name?v.street:null,v.locality,v.district,v.city,v.county].filter(Boolean))].join(', ')
+   const p={lat:y,lng,name,detail}
+   if(!name||!valid(p))continue
+   const km=111*Math.hypot(y-anchor.lat,(lng-anchor.lng)*.98)
+   const match=street(name)===base||street(v.street||'')===base
+   if(/^\d+$/.test(base)&&!match)continue
+   const key=street(name)+':'+y.toFixed(4)+':'+lng.toFixed(4)
+   all.set(key,{...p,score:km+(match?0:3)+(plain(detail).includes('pachacamac')&&Math.abs(anchor.lat-plaza.lat)<.08?0:1)})
+  }
+ }
+ await find(canonical,local)
+ if(![...all.values()].some(p=>street(p.name)===base)&&plain(canonical)!==base&&!/^\d+$/.test(base))await find(base,local).catch(()=>{})
+ if(!all.size)await find(/^\d+$/.test(base)?canonical:base,'-77.35,-12.65,-76.45,-11.6')
+ return [...all.values()].sort((a,b)=>a.score-b.score).slice(0,8)
 }

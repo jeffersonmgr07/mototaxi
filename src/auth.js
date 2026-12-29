@@ -43,13 +43,28 @@ export function doLogin(run,refresh){
   const result=checked(await auth.signInWithOAuth({provider:'google',options:{redirectTo:callback,skipBrowserRedirect:native}}))
   if(native)window.Vault.browse(result.url)
  })
+ let registering=false
+ el('changeLogin').onclick=()=>{
+  registering=!registering
+  el('password').value=el('repeatPassword').value=''
+  el('intro').textContent=registering?'Crea tu cuenta':'Inicia sesión'
+  el('signButton').value=registering?'register':'enter'
+  el('signButton').textContent=registering?'Crear cuenta':'Iniciar sesión'
+  el('password').autocomplete=registering?'new-password':'current-password'
+  el('password').placeholder=registering?'Al menos 12 caracteres':'Tu contraseña'
+  el('changeLogin').textContent=registering?'Ya tengo cuenta · Iniciar sesión':'Regístrate'
+  el('forgot').hidden=el('repeatPassword').required=registering
+  el('repeatRow').hidden=!registering
+  el('msg').textContent=''
+ }
  el('credentials').onsubmit=e=>{
   e.preventDefault()
-  const register=e.submitter?.value==='register'
+  const register=registering
   run(async()=>{
    const email=el('email').value.trim(),password=el('password').value
+   if(register&&password!==el('repeatPassword').value)return 'Las contraseñas no coinciden.'
    if(register&&password.length<12)return 'Usa al menos 12 caracteres.'
-   el('password').value=''
+   el('password').value=el('repeatPassword').value=''
    const result=checked(register?await auth.signUp({email,password,options:{emailRedirectTo:callback}}):await auth.signInWithPassword({email,password}))
    if(!result.session)return 'Si corresponde, recibirás un correo. Confirma la cuenta y vuelve a ingresar aquí.'
    await refresh()
@@ -183,7 +198,7 @@ export async function renderAccount(driver){
  el('mobile').value=c?.phone.slice(-9)||''
  el('consent').checked=!!c
  el('verified').textContent=({verified:'Celular verificado',pending:'Verificación pendiente',changing:'Cambio pendiente de verificar',rejected:'Celular observado'})[c?.verification]||'Dato de contacto. Google no verifica este número.'
- el('notice').textContent=!c?'Completa el perfil para continuar.':!tester?'Registro completo. Espera la invitación del operador para realizar viajes de prueba.':''
+ el('notice').textContent=!c?'Completa el perfil para continuar.':!tester?'Confirma tu correo y guarda el perfil para solicitar viajes.':''
  el('onboard').hidden=!c||!driver
  el('progress').textContent=(({pending_review:'En revisión',approved:'Aprobado',corrections_required:'Por corregir',rejected:'Rechazado',draft:'Borrador'})[f?.state]||'Nueva solicitud')+' '+(f?.reason||'')
  el('evidence').hidden=!!f&&!['draft','corrections_required'].includes(f.state)

@@ -57,7 +57,7 @@ get('choose').click()
 get('reference').value='Puerta lateral'
 get('confirmPoint').click()
 get('order').click()
-assert.equal(view,'trip')
+assert.equal(view,'login')
 assert(!order)
 get('google').click()
 const signIn=city(config)
@@ -106,8 +106,21 @@ console.log('Place names, trip links and five-star feedback OK')
 for(let i=2;i<=12;i++){
  get('more').click()
  assert.equal(get('order').hidden,false)
- if(i>3)assert(get('capacity').textContent.includes('Mínimo '+Math.ceil(i/3)+' mototaxis'))
+ if(i>3)assert(get('capacity').textContent.includes(String(Math.ceil(i/3)).padStart(2,'0')+' mototaxis'))
 }
 get('less').click()
 assert.equal(get('riders').textContent,11)
 console.log('Capacity planner for 1–12 passengers OK')
+const {street,searchLocal}=await import(moduleURL)
+for(const q of ['Girón Comercio','Jr. Comercio','Jirón Comercio','Comercio'])assert.equal(street(q),'comercio')
+const queries=[]
+global.fetch=async url=>{
+ const q=url.searchParams.get('q')
+ queries.push(q)
+ const names=q==='comercio'?['Jirón Comercio']:q==='Calle 10'?['Calle 100','Calle 10']:[]
+ return {ok:true,json:async()=>({features:names.map(name=>({properties:{name,district:'Pachacámac'},geometry:{coordinates:[-76.86,-12.23]}}))})}
+}
+assert.equal((await searchLocal('Girón Comercio',plaza))[0].name,'Jirón Comercio')
+assert.deepEqual(queries,['Jirón Comercio','comercio'])
+assert.deepEqual((await searchLocal('Calle 10',plaza)).map(p=>p.name),['Calle 10'])
+console.log('Pachacámac aliases and numbered streets OK')
