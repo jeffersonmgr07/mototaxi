@@ -2,6 +2,29 @@ export function territory(api,run){
  const $=id=>document.getElementById(id), root=$('zones')
  const rpc=(op,data={})=>api('/rest/v1/rpc/moto_territory',{op,data})
  let map,areas,points=[],preview,handles,config
+ async function benchmarks(sample){
+  const sector=$('district').value
+  const data=sample||{sector}
+  const rows=await api('/rest/v1/rpc/moto_calibration',{data})
+  if(sector!==$('district').value)return
+  const box=$('references');box.replaceChildren()
+  const soles=n=>'S/ '+(n/100).toFixed(2)
+  if(!rows.length)box.textContent='Sin mediciones en '+sector+'. Registra precios y recorridos comprobados en campo.'
+  for(const r of rows){
+   const card=document.createElement('article'),name=document.createElement('b'),info=document.createElement('p'),source=document.createElement('small')
+   name.textContent=r.origin+' → '+r.arrival
+   info.textContent=[r.low?soles(r.low)+(r.high!==r.low?' a '+soles(r.high):''):'Sin tarifa',r.km?r.km+' km en promedio':'',r.median?'Mediana redondeada '+soles(r.median):''].filter(Boolean).join(' · ')
+   source.textContent=r.confidence+' · '+r.samples+' registro(s) · '+r.source
+   card.append(name,info,source);box.append(card)
+  }
+ }
+ $('bench').ontoggle=()=>{if($('bench').open)run(()=>benchmarks())}
+ $('district').onchange=()=>run(()=>benchmarks())
+ $('sample').onsubmit=e=>{
+  e.preventDefault()
+  const data=Object.fromEntries(new FormData(e.target));data.price=Math.round(Number(data.price)*100)
+  run(async()=>{await benchmarks(data);e.target.elements.namedItem('price').value='';return 'Observación registrada. No modifica tarifas activas.'})
+ }
  const report=async(op='stats',data={})=>{
   const payload=await api('/rest/v1/rpc/moto_market',{op,data})
   fill($('rules'),payload.config)

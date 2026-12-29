@@ -1,3 +1,7 @@
+# Piloto 0.8 · Actualización
+
+Consultar [alcance, pruebas y pendientes de la fase de despacho](docs/PILOTO-08.md). Los informes anteriores se conservan como historial.
+
 # Piloto cerrado · 29 de diciembre de 2026
 
 Consulta [las pruebas de perfiles y recorridos](docs/PILOTO-06.md) y [las reglas actuales de flota y cobertura](docs/PILOTO-07.md). El informe anterior se conserva como historial. Los viajes, comisiones y cobros siguen en simulación. Falta validar la cobertura, probar dos cuentas en teléfonos físicos y completar la asignación grupal, negociación y seguimiento.

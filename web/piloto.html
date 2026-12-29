@@ -133,7 +133,18 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <section id="onboard" hidden><h2>Registro de conductor</h2><p id="progress"></p>
 <form id="evidence"><small>Solo documentos ficticios. JPG, PNG o PDF de hasta 4 MB por archivo.</small>
 <div id="fields"></div><button value="draft" formnovalidate class="alt">Guardar borrador</button><button value="submit">Enviar a revisión</button></form></section>
-<section id="review" hidden><h2>Revisión del piloto</h2><details id="analytics"><summary>Inteligencia tarifaria</summary><h2>Últimos 30 días · Piloto</h2>
+<section id="review" hidden><h2>Revisión del piloto</h2><details id="bench"><summary>Calibración de rutas</summary>
+<p>Las referencias y observaciones no habilitan zonas ni se contabilizan como viajes. Registra los sentidos por separado.</p>
+<form id="sample">
+<label>Sector<select name="sector" id="district"><option>Pachacámac</option><option>Manchay</option><option>Lima</option></select></label>
+<label>Zona de origen<input name="origin" required maxlength="80" minlength="2"></label>
+<label>Zona de llegada<input name="arrival" required maxlength="80" minlength="2"></label>
+<label>Precio observado (S/)<input name="price" type="number" required min="3" step=".50" max="1000"></label>
+<label>Kilómetros medidos (opcional)<input name="km" type="number" min=".01" step=".01" max="999"></label>
+<label>Fuente y fecha, sin datos personales<input name="source" required minlength="3" maxlength="200"></label>
+<button>Registrar observación de campo</button></form>
+<div id="references"></div></details>
+<details id="analytics"><summary>Inteligencia tarifaria</summary><h2>Últimos 30 días · Piloto</h2>
 <div id="metrics"></div><form id="rules">
 <label>Descuento máximo (%)<input name="down_pct" type="number" required min="0" max="20"></label>
 <label>Aumento máximo (%)<input name="up_pct" type="number" required min="0" max="50"></label>

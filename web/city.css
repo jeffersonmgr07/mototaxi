@@ -155,3 +155,4 @@ dialog::backdrop{background:#06160f70}
 #proposal output,#feed output{flex:1;text-align:center;font-size:21px}
 #contactDialog{width:min(96%,400px)}
 #marketError{color:#8d3328}
+#references article{margin:12px 0;background:#f1f5e9;border-radius:16px;padding:15px}#bench select{display:block;width:100%;padding:12px;background:white;border:1px solid #ccd4c1;border-radius:12px}

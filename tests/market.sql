@@ -65,6 +65,18 @@ begin
  reset role;
  assert not exists(select from moto.live_point);
  assert (select sum(held) from moto.entries)=45;
+ set local role authenticated;
+ begin perform public.moto_calibration('{"sector":"Lima"}');raise exception 'private';exception when insufficient_privilege then null;end;
+ reset role;
+ update public.profiles set role='admin' where user_id=p;
+ set local role authenticated;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',p,'aal','aal2')::text,true);
+ assert jsonb_array_length(public.moto_calibration('{"sector":"Pachacámac"}'))=8;
+ assert jsonb_array_length(public.moto_market('stats')->'rows')=1;
+ j:='{"sector":"Manchay","origin":"A1","arrival":"B1","price":350,"source":"ensayo"}';
+ perform public.moto_calibration(j);
+ perform public.moto_calibration(j||'{"price":500}');
+ assert (public.moto_calibration(j||'{"price":400}')->0->>'median')::numeric=400;
 end $$;
 select 'group + GPS OK' result;
 rollback;

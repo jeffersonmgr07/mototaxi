@@ -1,4 +1,6 @@
 # Cambios
+## 0.8 · 2026-12-29
+Ofertas temporales, selección grupal, última posición GPS, panel web, calibración y centro de descargas. Ver [prueba de despacho](docs/PILOTO-08.md).
 ## 0.7 · 2026-12-29
 Catálogo de flota, permisos por placa y zona, plazas verificadas y estimación de grupos. Ver [guía del operador](docs/PILOTO-07.md).
 ## 0.6 · 2026-12-29
