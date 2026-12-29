@@ -57,7 +57,9 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
    <button class="row" id="from" data-i="dot"></button>
    <button class="row" id="to" data-i="pin"></button>
    <small id="info"></small><small id="estimate" aria-live="polite"></small>
-   <button id="order"></button>
+   <div class="riderBar"><div><b>Pasajeros</b><small>Incluye a los niños</small></div>
+<button id="less" aria-label="Quitar pasajero">−</button><output id="riders">1</output><button id="more" aria-label="Agregar pasajero">+</button></div>
+<small id="capacity" role="status"></small><button id="order"></button>
   </div>
   <div id="adjust" hidden>
    <h2 id="editing"></h2><p>Mueve el mapa hasta ubicar el punto bajo el marcador.</p>
@@ -102,8 +104,8 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 
 <div id="try"><a id="demo" href="./demo.html#passenger">Probar como pasajero →</a>
 <small>Demo sin SMS · Viajes y saldos simulados</small>
-<footer id="footer"><small>DESCARGAR PARA ANDROID · V0.4</small>
-<div id="downloads"><a href="https://github.com/jeffersonmgr07/mototaxi/releases/download/piloto-v0.4/Mototaxi-Pasajero.apk">↓ APK Pasajero</a><a href="https://github.com/jeffersonmgr07/mototaxi/releases/download/piloto-v0.4/Mototaxi-Conductor.apk">↓ APK Conductor</a></div></footer></div>
+<footer id="footer"><small>DESCARGAR PARA ANDROID · V0.6</small>
+<div id="downloads"><a href="https://github.com/jeffersonmgr07/mototaxi/releases/download/piloto-v0.6/Mototaxi-Pasajero.apk">↓ APK Pasajero</a><a href="https://github.com/jeffersonmgr07/mototaxi/releases/download/piloto-v0.6/Mototaxi-Conductor.apk">↓ APK Conductor</a></div></footer></div>
 <div id="account" hidden>
 <div class="line"><strong id="name"></strong><a href="#" id="logout">Salir</a></div>
 <form id="newPassword" hidden><label>Nueva contraseña<input type="password" id="replacement" autocomplete="new-password" minlength="12" required></label><button>Guardar contraseña</button></form>
@@ -144,8 +146,8 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <label>Atributos administrativos (JSON)<textarea required name="attributes" id="attrs">{"fuente":"","pendiente":"","acceso":"","verificado":""}</textarea></label>
 <label>Polígono GeoJSON<textarea required id="polygon" name="geometry"></textarea></label>
 <button type="button" class="alt" id="import">Ver polígono</button>
-<label><input type="checkbox" id="enabled" style="width:auto"> Activa para cotizaciones</label>
-<button>Guardar zona</button></form>
+<label><input type="checkbox" id="enabled" style="width:auto"> Activar cobertura, cotizaciones y control de vehículos</label>
+<p>La primera zona activa restringe las nuevas solicitudes a puntos dentro de la cobertura y exige vehículos verificados. Comprueba la flota antes de activar.</p><button>Guardar zona</button></form>
 <button id="export" class="alt">Exportar zonas GeoJSON</button>
 <form id="pair"><h2>Ruta de ida</h2>
 <label>Zona de origen<input name="origin" required></label>
@@ -162,6 +164,29 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <label>Por km adicional<input name="rate3" required type="number"></label>
 <label>Distancia máxima en km<input name="max_km" required type="number" max="20"></label><button>Guardar tarifas</button></form>
 </details>
+<details id="fleet"><summary>Vehículos y permisos</summary>
+<p>Elige un modelo para editarlo. Un nombre nuevo crea otra ficha.</p>
+<div id="modelList"></div>
+<form id="model">
+<label>Marca<input name="brand" required></label>
+<label>Modelo<input name="model" required maxlength="60"></label>
+<label>Tipo<input name="kind" required value="Mototaxi"></label>
+<label>Plazas máximas<input name="seats" type="number" required min="1" max="3" value="3"></label>
+<label>Ficha técnica (JSON)<textarea name="specs" required>{"cilindrada":"","combustible":"","transmision":""}</textarea></label>
+<label><input name="enabled" type="checkbox" checked> Modelo activo</label>
+<button>Guardar modelo</button></form>
+<h2>Permiso individual</h2>
+<div id="unitList"></div>
+<form id="unit">
+<label>Placa aprobada<input name="plate" required></label>
+<label>Modelo<select name="model" id="unitModel" required></select></label>
+<label>Plazas verificadas<input name="seats" type="number" min="1" max="3" required></label>
+<p>Usa los nombres exactos de las zonas separados por comas. El bloqueo tiene prioridad.</p>
+<label>Permisos especiales<input name="approved_areas"></label>
+<label>Zonas bloqueadas<input name="blocked_areas"></label>
+<label><input name="enabled" type="checkbox"> Vehículo habilitado</label>
+<button>Guardar verificación</button></form>
+</details>
 <input id="filter" placeholder="Buscar por nombre, celular o estado"><div id="queue"></div></section>
 <p id="notice"></p>
 <div id="panel" hidden>
@@ -176,7 +201,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <div id="ratings"></div><section id="request"><h2>Solicitar como pasajero</h2>
 <form id="routeForm"><label>Recojo<input id="pickup" required minlength="3" maxlength="100" placeholder="Paradero Central"></label>
 <label>Destino<input id="destination" required minlength="3" maxlength="100" placeholder="Mercado"></label>
-<button>Solicitar por S/ 3,00</button></form></section>
+<label>Pasajeros, incluidos niños<input id="count" type="number" min="1" max="3" required value="1"></label><button>Solicitar por S/ 3,00</button></form></section>
 <details id="driver"><summary>Conducir en la prueba</summary>
 <p id="application"></p><form id="apply" hidden><label>Placa ficticia<input required id="plate" pattern="[A-Za-z0-9\-]{5,10}" placeholder="TEST01"></label><button>Enviar solicitud</button></form>
 <form id="accept"><label>Código del viaje<input id="ride" required></label><p>Tarifa S/ 3,00 · Comisión S/ 0,30 · Neto S/ 2,70</p><button>Aceptar viaje</button></form>

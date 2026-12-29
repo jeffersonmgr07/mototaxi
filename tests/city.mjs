@@ -103,3 +103,11 @@ stars.children[4].click();assert(note.hidden);tags.children[1].click()
 form.onsubmit({preventDefault(){}});await result
 assert.deepEqual(payload,{ride:'ride',stars:5,badges:['Vehículo limpio'],note:''})
 console.log('Place names, trip links and five-star feedback OK')
+for(let i=2;i<=12;i++){
+ get('more').click()
+ assert.equal(get('order').hidden,i>3)
+ if(i>3)assert(get('capacity').textContent.includes('Mínimo '+Math.ceil(i/3)+' mototaxis'))
+}
+get('less').click()
+assert.equal(get('riders').textContent,11)
+console.log('Capacity planner for 1–12 passengers OK')

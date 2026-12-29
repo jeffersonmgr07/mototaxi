@@ -1,3 +1,4 @@
+import {fleet} from './fleet.js'
 import {territory} from './territory.js'
 import {community} from './service.js'
 import {city} from './city.js'
@@ -18,12 +19,13 @@ async function api(path,body){
   if(response.status===401 && token) reset()
   if(data?.message==='Pruebas cerradas') throw Error('Cuenta registrada. Falta habilitarla para la prueba cerrada.')
   if(response.status===429) throw Error('Demasiados intentos. Espera antes de volver a probar.')
+  if(['Punto fuera de cobertura','Vehículo sin permiso para esta zona','Vehículo sin capacidad o autorización','Falta verificar el vehículo','Capacidad excedida'].includes(data?.message))throw Error(data.message)
   if(path.startsWith('/auth')) throw Error('No se pudo validar la solicitud. Revisa el número o el código.')
   throw Error('Acción no disponible. Actualiza el estado y revisa los datos.')
  }
  return data
 }
-const social=community(api,run)
+const social=community(api,run),dispatch=fleet(api,run)
 let watch=null
 function reset(){
  clearInterval(watch);social.clear();el('ratings').replaceChildren()
@@ -44,7 +46,7 @@ async function run(task){
 }
 const labels={requested:'Buscando conductor',accepted:'Viaje aceptado',arrived:'Conductor en el punto de recojo',started:'En camino',completed:'Viaje terminado',cancelled:'Viaje cancelado'}
 async function update(action='view',a='',b='',id=trip){
- const s=await api('/rest/v1/rpc/mototaxi',{action,trip:id,a,b})
+ const s=action==='request'?await dispatch('book',{pickup:a,destination:b,riders:Number(el('count').value)}):await dispatch('state',{action,trip:id,a,b})
  if(s.error)return s.error+'. Intentos restantes: '+s.remaining
  if(action==='apply')return update()
  trip=s.ride
@@ -64,7 +66,7 @@ async function update(action='view',a='',b='',id=trip){
  el('panel').hidden=false
  el('active').hidden=!trip
  el('status').textContent=labels[s.status]||''
- el('route').textContent=trip?s.pickup+' → '+s.destination+' · '+money(s.fare):''
+ el('route').textContent=trip?(s.riders||1)+(s.riders>1?' pasajeros · ':' pasajero · ')+s.pickup+' → '+s.destination+' · '+money(s.fare):''
  el('pin').textContent=s.pin?'PIN '+s.pin:''
  el('share').hidden=s.status!=='requested'
  el('code').value=trip||''
@@ -114,7 +116,9 @@ function account(view){
 try{
  syncCity=city({account,native,quote:territory(api,run),
  history:async()=>(await api('/rest/v1/rpc/moto_my_trips',{})).map(t=>({...t,state:labels[t.status]})),
- request:(a,b)=>{
+ plan:data=>dispatch('plan',data),
+ request:(a,b,n)=>{
+  el('count').value=n
   el('pickup').value=a;el('destination').value=b
   account('trip');el('routeForm').requestSubmit()
  }})
@@ -137,7 +141,7 @@ async function openAccount(){
  el('loading').hidden=true
  if(!session){reset();syncCity('');return}
  token=session.access_token
- el('login').hidden=el('try').hidden=true
+ el('login').hidden=el('try').hidden=true;el('count').value=1
  el('account').hidden=false
  el('driver').open=driving
  el('panel').hidden=true

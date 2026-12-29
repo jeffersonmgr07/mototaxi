@@ -37,20 +37,29 @@ const encode=p=>p.name.slice(0,65)+' ('+coords(p)+')'
 const valid=p=>p&&typeof p.name==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<86&&Math.abs(p.lng)<181
 function read(k,def){try{return JSON.parse(localStorage.getItem(k))??def}catch{return def}}
 function write(k,data){try{localStorage.setItem(k,JSON.stringify(data));return true}catch{return false}}
-export function city({account,request,history,native,quote}){
+export function city({account,request,history,native,quote,plan}){
  document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',svg(b.dataset.i)))
  let uid='',pickup=plaza,dest=null,mode='home',editing='to',saved=[],recent=[],timer,search,geo=0
+ let riders=1,coverage='',price=0
+ function capacity(){
+  $('riders').textContent=riders
+  const total=Math.ceil(riders/3)
+  $('capacity').textContent=riders>3?'Mínimo '+total+' mototaxis · S/ '+(total*(price||300)/100).toFixed(2)+' estimado. La reserva grupal aún no está habilitada.':coverage||'Hasta 3 por mototaxi, según autorización.'
+  $('order').hidden=riders>3||coverage==='Puntos fuera de cobertura.'
+ }
+ $('less').onclick=()=>{riders=Math.max(1,riders-1);capacity()}
+ $('more').onclick=()=>{riders=Math.min(99,riders+1);capacity()}
  // Carry one unfinished selection through the OAuth round trip in this tab.
  try{
   const draft=JSON.parse(sessionStorage.getItem('city-draft'))
   sessionStorage.removeItem('city-draft')
   if(draft&&Date.now()-draft.time<900000&&valid(draft.pickup)&&valid(draft.dest)){
-   pickup=draft.pickup;dest=draft.dest
+   pickup=draft.pickup;dest=draft.dest;if(Number.isInteger(draft.riders)&&draft.riders>=1&&draft.riders<=99)riders=draft.riders
   }
  }catch{}
  function keepPlan(){
   if(!dest||uid)return
-  try{sessionStorage.setItem('city-draft',JSON.stringify({pickup,dest,time:Date.now()}))}catch{}
+  try{sessionStorage.setItem('city-draft',JSON.stringify({pickup,dest,riders,time:Date.now()}))}catch{}
  }
  $('google').addEventListener('click',keepPlan)
  const desktop=()=>matchMedia('(min-width:760px)').matches
@@ -135,9 +144,16 @@ export function city({account,request,history,native,quote}){
    }
    if(redraw){
     const current=++ticket
+    coverage='';price=0;capacity()
+    if(uid&&plan)plan({pickup:encode(pickup),destination:encode(dest),riders}).then(p=>{
+     if(ticket!==current)return
+     coverage=!p.covered?'Puntos fuera de cobertura.':p.warn?'Acceso especial · Solo vehículos autorizados.':''
+     capacity()
+    }).catch(()=>{})
     $('estimate').textContent=''
     if(uid&&quote)quote(pickup,dest).then(q=>{
      if(ticket!==current)return
+     price=q.price||0;capacity()
      $('estimate').textContent=q.price?'Referencia por zona S/ '+(q.price/100).toFixed(2)+' · Solo simulación':'Sin tarifa zonal verificada · Solo prueba'
     }).catch(()=>{})
    }
@@ -217,7 +233,7 @@ export function city({account,request,history,native,quote}){
  $('order').onclick=()=>{
   if(map.distance(point(pickup),point(dest))<10)return tell('Elige dos puntos distintos.')
   if(!uid||$('panel').hidden||!$('active').hidden)return account('trip')
-  request(encode(pickup),encode(dest))
+  if(riders<=3)request(encode(pickup),encode(dest),riders)
  }
  function list(title){
   $('listTitle').textContent=title;$('items').replaceChildren()

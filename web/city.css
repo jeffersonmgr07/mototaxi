@@ -139,3 +139,10 @@ dialog::backdrop{background:#06160f70}
 .corner{background:white;border:3px solid #314c1c;border-radius:50%}
 #zones textarea,#zones select{display:block;width:100%;min-height:50px;border:1px solid #bbc4b4;border-radius:10px;padding:8px}
 #estimate{display:block;color:var(--green);font-weight:650}
+.riderBar{display:flex;align-items:center;gap:14px;margin:12px 0 5px}
+.riderBar div{flex:1}
+.riderBar small,#capacity{display:block;font-size:13px}
+.riderBar button{width:42px;min-height:42px;border-radius:50%;background:var(--light);color:var(--green);font-size:22px;padding:0}
+.riderBar output{font-weight:700;font-size:18px}
+#fleet textarea,#fleet select{width:100%;border:1px solid var(--line);display:block;min-height:50px;border-radius:10px}
+#fleet input[type=checkbox]{width:auto}

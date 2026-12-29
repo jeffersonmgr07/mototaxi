@@ -9,6 +9,12 @@ try {
  create function auth.uid() returns uuid language sql as $$select current_setting('request.jwt.claim.sub',true)::uuid$$;
  grant usage on schema auth to authenticated;`)
  for(const f of readdirSync('supabase/migrations').sort()) if(f.endsWith('.sql')) await db.exec(readFileSync('supabase/migrations/'+f,'utf8'))
+ // PGlite has no PostGIS. Only stub polygon resolution here. Run tests/territory.sql with PostGIS.
+ await db.exec(`create table moto.areas(code text,kind text,active boolean,attributes jsonb);
+ create table moto.edits(actor uuid,payload jsonb);
+ create function moto.at_area(label text) returns moto.areas language sql as $$ select * from moto.areas where active and code=label limit 1 $$;`)
+ const fleet=readFileSync('supabase/postgis/20261229090000_fleet.sql','utf8')
+ await db.exec(fleet.slice(0,fleet.indexOf('create function moto.at_area'))+fleet.slice(fleet.indexOf('create function moto.fleet_guard')))
  console.log((await db.exec(readFileSync("tests/files.mock.sql","utf8"))).flatMap(r=>r.rows))
  console.log((await db.exec(readFileSync("tests/identity.sql","utf8"))).flatMap(r=>r.rows))
  console.log((await db.exec(readFileSync('tests/pilot.sql','utf8'))).flatMap(r=>r.rows))
