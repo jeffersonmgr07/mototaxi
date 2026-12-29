@@ -26,6 +26,8 @@ const expires=new Date(Date.now()+60000).toISOString()
 async function api(path,{op,data}){
  if(op==='preview')return {price:300,low:300,high:450}
  if(op==='post')search={id:'x',people:1,pickup:a,destination:z,expires,offer:data.price,maximum:450,bids:[{id:'y',name:'Carlos',stars:4.9,trips:35,capacity:3,model:'Torito',price:350,expires}]}
+ if(op==='post')search.bids.push({...search.bids[0],id:'z2',minutes:3,price:300,name:'Marcos'})
+ if(op==='decline')search.bids=search.bids.filter(b=>b.id!==data.bid)
  if(op==='confirm'){search={};rides=[{ride:'abc',plate:'MDT001',status:'accepted',fare:350,riders:1,pickup:a,destination:z,fix:{lat:-12.23,lon:-76.862,seen:new Date()}}]}
  if(op==='options')return search
  if(op==='tracking')return rides
@@ -34,6 +36,8 @@ async function api(path,{op,data}){
 const m=market(api,fn=>fn(),async()=>{})
 m.start()
 await m.plan(a,z,1)
+window.expireOffer=()=>{search.bids[0].expires=new Date(0).toISOString()}
+window.newOffer=()=>{search.bids[0].expires=expires;m.start()}
 window.driverDemo=()=>{m.reset();document.body.dataset.screen='driver';document.getElementById('driver').open=true;document.getElementById('checkOffers').click()}
 """,content_type="application/javascript"))
  t.goto('http://127.0.0.1:%d/'%srv.server_port)
@@ -48,6 +52,15 @@ window.driverDemo=()=>{m.reset();document.body.dataset.screen='driver';document.
   if i==1:
    t.locator('#board').get_by_text('Cancelar solicitud',exact=True).click()
    t.locator('#keepSearch').click()
+   assert t.locator('#board.hasOffers .bidCard').count()==2
+   assert '≈ 3 min' in t.locator('#board').inner_text()
+   assert t.locator('[data-bid]').first.evaluate("e=>!!e.style.getPropertyValue('--remaining')")
+   t.get_by_text('Rechazar',exact=True).last.click()
+   t.wait_for_function("document.querySelectorAll('#board .bidCard').length===1")
+   t.locator('[data-bid]').evaluate("e=>e.dataset.bid=new Date(0).toISOString()")
+   t.evaluate("window.expireOffer()")
+   t.get_by_text('Buscando conductores',exact=True).wait_for()
+   t.evaluate('window.newOffer()')
    t.get_by_text('Aceptar',exact=True).click()
   if i==2:t.evaluate("driverDemo()")
  assert not errors,errors
