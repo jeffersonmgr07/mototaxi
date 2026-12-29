@@ -124,3 +124,8 @@ assert.equal((await searchLocal('Girón Comercio',plaza))[0].name,'Jirón Comerc
 assert.deepEqual(queries,['Jirón Comercio','comercio'])
 assert.deepEqual((await searchLocal('Calle 10',plaza)).map(p=>p.name),['Calle 10'])
 console.log('Pachacámac aliases and numbered streets OK')
+const {address}=await import(moduleURL)
+assert.equal(address('Jirón Grau, Pachacámac (-12.23100, -76.85333)'),'Jirón Grau, Pachacámac')
+assert.equal(address('Plaza de Armas (Centro) (-12.23100, -76.85333)'),'Plaza de Armas (Centro)')
+assert.equal(address('Punto elegido (-12.23100, -76.85333)'),'Ver punto en el mapa')
+assert(!readFileSync('android/MainActivity.java','utf8').includes('FLAG_SECURE'))

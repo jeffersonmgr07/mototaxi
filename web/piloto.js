@@ -2,7 +2,7 @@ import {market} from './market.js'
 import {fleet} from './fleet.js'
 import {territory} from './territory.js'
 import {community} from './service.js'
-import {city} from './city.js'
+import {city,address} from './city.js'
 import {steps} from './steps.js'
 import {auth,checked,callback,options,native,settings,call,bindProfile,renderAccount,doLogin} from './session.js'
 // Publishable browser credential only. RLS and the server allowlist govern access.
@@ -77,7 +77,7 @@ async function update(action='view',a='',b='',id=trip){
  el('panel').hidden=false
  el('active').hidden=!open
  el('status').textContent=labels[s.status]||''
- el('route').textContent=trip?(s.riders||1)+(s.riders>1?' pasajeros · ':' pasajero · ')+s.pickup+' → '+s.destination+' · '+money(s.fare):''
+ el('route').textContent=trip?(s.riders||1)+(s.riders>1?' pasajeros · ':' pasajero · ')+address(s.pickup)+' → '+address(s.destination)+' · '+money(s.fare):''
  el('pin').textContent=s.pin?'PIN '+s.pin:''
  el('share').hidden=s.status!=='requested'
  el('code').value=trip||''
@@ -120,7 +120,7 @@ async function orderRoute(a,b,n){
  }
  if(el('panel').hidden){
   account('access')
-  el('accessRoute').textContent=a.split(' (')[0]+' → '+b.split(' (')[0]
+  el('accessRoute').textContent=address(a)+' → '+address(b)
   return
  }
  account('market')

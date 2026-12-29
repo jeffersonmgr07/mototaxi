@@ -15,3 +15,8 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts
       - run: npm test
+      - name: Simular negociación en Chrome móvil
+        run: |
+          python -m venv "$RUNNER_TEMP/ui"
+          "$RUNNER_TEMP/ui/bin/pip" install playwright==1.52.0
+          "$RUNNER_TEMP/ui/bin/python" tests/mobile.py

@@ -127,7 +127,6 @@ public final class MainActivity extends Activity {
  }
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
-  getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
   redirect=getIntent().getData();
   web=new WebView(this);
   web.setVisibility(View.INVISIBLE);

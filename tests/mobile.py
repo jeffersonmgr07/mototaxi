@@ -1,0 +1,51 @@
+from playwright.sync_api import sync_playwright
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+import threading,os
+os.chdir('web')
+class H(SimpleHTTPRequestHandler):
+ def log_message(self,*a):pass
+srv=ThreadingHTTPServer(('127.0.0.1',0),H)
+threading.Thread(target=srv.serve_forever,daemon=True).start()
+with sync_playwright() as p:
+ b=p.chromium.launch(channel='chrome')
+ t=b.new_page(viewport={'width':390,'height':844})
+ t.set_default_timeout(10000)
+ errors=[];t.on('pageerror',lambda e:errors.append(str(e)))
+ t.route('https://**',lambda r:r.abort())
+ t.route('**/piloto.js',lambda r:r.fulfill(body="""
+import {market} from './market.js'
+document.body.className='accountView'
+document.body.dataset.screen='market'
+for(const id of ['account','panel'])document.getElementById(id).hidden=false
+for(const id of ['login','loading','try'])document.getElementById(id).hidden=true
+let search={},rides=[]
+const a='Jirón Grau, Pachacámac (-12.23000, -76.86000)',z='Plaza de Armas, Pachacámac (-12.24000, -76.85000)'
+const expires=new Date(Date.now()+60000).toISOString()
+async function api(path,{op,data}){
+ if(op==='preview')return {price:300,low:300,high:450}
+ if(op==='post')search={id:'x',people:1,pickup:a,destination:z,expires,offer:data.price,maximum:450,bids:[{id:'y',name:'Carlos',stars:4.9,trips:35,capacity:3,model:'Torito',price:350,expires}]}
+ if(op==='confirm'){search={};rides=[{ride:'abc',plate:'MDT001',status:'accepted',fare:350,riders:1,pickup:a,destination:z,fix:{lat:-12.23,lon:-76.862,seen:new Date()}}]}
+ if(op==='options')return search
+ if(op==='tracking')return rides
+ if(op==='requests')return [{id:'z',people:1,offer:300,maximum:450,lat:-12.23,lon:-76.86,endlat:-12.24,endlon:-76.85,from_label:'Jirón Grau',to_label:'Plaza de Armas',expires,suggested:300}]
+}
+const m=market(api,fn=>fn(),async()=>{})
+m.start()
+await m.plan(a,z,1)
+window.driverDemo=()=>{m.reset();document.body.dataset.screen='driver';document.getElementById('driver').open=true;document.getElementById('checkOffers').click()}
+""",content_type="application/javascript"))
+ t.goto('http://127.0.0.1:%d/'%srv.server_port)
+ for i,sel in enumerate(['#proposal','#board','#live','#feed']):
+  t.locator(sel).wait_for()
+  if i==3:t.locator('#feed article').wait_for();t.locator('#feed').scroll_into_view_if_needed()
+  print(sel,t.locator(sel).inner_text()[:180])
+  assert '-12.' not in t.locator(sel).inner_text()
+  t.screenshot(path='/tmp/state%d.png'%i)
+  if i==0:t.get_by_text('Buscar conductores',exact=True).click()
+  if i==1:
+   t.get_by_text('Cancelar solicitud',exact=True).click()
+   t.locator('#keepSearch').click()
+   t.get_by_text('Aceptar',exact=True).click()
+  if i==2:t.evaluate("driverDemo()")
+ assert not errors,errors
+ b.close()

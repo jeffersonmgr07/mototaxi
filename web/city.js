@@ -33,7 +33,11 @@ export function nearby(features){
   if(name)return {name,detail:[...new Set([street,v.district,v.locality,v.city].filter(x=>x&&x!==name))].join(' · ')||'Referencia cercana'}
  }
 }
-const encode=p=>p.name.slice(0,65)+' ('+coords(p)+')'
+export function address(value){
+ const name=String(value||'').replace(/\s*\(?-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+\)?/g,'').trim()
+ return !name||/^(Punto elegido|Destino en el mapa|Recojo en el mapa|Mi ubicación)$/i.test(name)?'Ver punto en el mapa':name
+}
+const encode=p=>(p.name+(p.detail&&p.detail.includes('Pachacámac')&&!p.name.includes('Pachacámac')?', Pachacámac':'')).slice(0,65)+' ('+coords(p)+')'
 const valid=p=>p&&typeof p.name==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<86&&Math.abs(p.lng)<181
 function read(k,def){try{return JSON.parse(localStorage.getItem(k))??def}catch{return def}}
 function write(k,data){try{localStorage.setItem(k,JSON.stringify(data));return true}catch{return false}}
@@ -83,11 +87,12 @@ export function city({account,request,history,native,quote,plan}){
   m.on('click',()=>find(key))
  }
  const manual=(p,key)=>({lat:p.lat,lng:p.lng,name:key==='to'?'Destino en el mapa':'Recojo en el mapa'})
- const resolving=new WeakSet()
+ const resolving=new WeakMap()
  async function resolve(p){
-  if(!unnamed(p)||resolving.has(p))return
+  if(!unnamed(p))return
+  if(resolving.has(p))return resolving.get(p)
   const owner=uid
-  resolving.add(p)
+  let done;resolving.set(p,new Promise(ok=>{done=ok}))
   p.name='Punto elegido';p.detail='Buscando dirección…'
   try{
    const query=new URLSearchParams({lat:p.lat.toFixed(4),lon:p.lng.toFixed(4),limit:4,radius:0.12})
@@ -96,7 +101,7 @@ export function city({account,request,history,native,quote,plan}){
    if(!result)throw Error()
    Object.assign(p,result)
   }catch{p.detail='Sin dirección · Agrega una referencia'}
-  finally{resolving.delete(p)}
+  finally{resolving.delete(p);done()}
   if(owner!==uid)return
   if(uid&&recent.includes(p))write('recent:'+uid,recent)
   if(mode==='plan'||mode==='home'){
@@ -220,7 +225,18 @@ export function city({account,request,history,native,quote,plan}){
   }catch{if(search===ac)box.textContent='Buscador no disponible. Elige el punto en el mapa.'}
   finally{clearTimeout(timeout)}
  }
- $('order').onclick=()=>{
+ $('order').onclick=async()=>{
+  if(unnamed(pickup)||unnamed(dest)){
+   const a=pickup,b=dest
+   await Promise.all([resolve(a),resolve(b)])
+   if(a!==pickup||b!==dest)return
+   for(const p of [a,b])if(unnamed(p)){
+    const ref=prompt(p===a?'Indica una calle o referencia para el recojo':'Indica una calle o referencia para la llegada')?.trim()
+    if(!ref||ref.length<3)return tell('Escribe una referencia para ubicar el punto.')
+    p.name=ref.slice(0,60);p.detail=''
+   }
+   remember(b);show('plan',false)
+  }
   if(map.distance(point(pickup),point(dest))<10)return tell('Elige dos puntos distintos.')
   if(!uid){keepPlan();sessionStorage.setItem('returnToOrder','1');return account('login')}
   if(!$('active').hidden)return account('market')
@@ -269,7 +285,7 @@ export function city({account,request,history,native,quote,plan}){
     target.textContent=trips.length?'':'Todavía no tienes solicitudes.'
     for(const t of trips){
      const item=document.createElement('p')
-     item.textContent=new Date(t.created_at).toLocaleDateString('es-PE')+' · '+t.state+' · S/ '+(t.fare/100).toFixed(2)+' · '+t.pickup+' → '+t.destination;target.append(item)
+     item.textContent=new Date(t.created_at).toLocaleDateString('es-PE')+' · '+t.state+' · S/ '+(t.fare/100).toFixed(2)+' · '+address(t.pickup)+' → '+address(t.destination);target.append(item)
     }
    }catch{target.textContent='No se pudo cargar el historial. Vuelve a intentarlo.'}
   })
