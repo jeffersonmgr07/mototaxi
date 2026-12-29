@@ -1,7 +1,10 @@
+import {city} from './city.js'
+import {steps} from './steps.js'
 import {auth,checked,callback,options,native,settings,call,bindProfile,renderAccount,doLogin} from './session.js'
 // Publishable browser credential only. RLS and the server allowlist govern access.
 const url='https://efoymqtsceiouueiezxa.supabase.co', apikey='sb_publishable_P96cZewSRxDw_L03wEE13g_yp4Jy8AS'
 const el=id=>document.getElementById(id)
+let syncCity=()=>{},userId=''
 let token='', trip=null, busy=false
 const money=n=>(n/100).toLocaleString('es-PE',{style:'currency',currency:'PEN'})
 async function api(path,body){
@@ -65,6 +68,7 @@ async function update(action='view',a='',b='',id=trip){
 let driving=false,waiting=false,again=0,phone=''
 function role(driver){
  driving=driver
+ if(!native)sessionStorage.setItem('mode',driver?'driver':'passenger')
  el('passenger').setAttribute('aria-pressed',String(!driver))
  el('driverTab').setAttribute('aria-pressed',String(driver))
  el('intro').textContent=driver?'Sal a conducir':'¿A dónde vamos?'
@@ -73,7 +77,31 @@ function role(driver){
 }
 el('passenger').onclick=()=>role(false)
 el('driverTab').onclick=()=>role(true)
-role(new URLSearchParams(location.search).get('role')==='driver')
+role(new URLSearchParams(location.search).get('role')==='driver'||(!native&&sessionStorage.getItem('mode')==='driver'))
+el('fields').addEventListener('ready',()=>steps(el('fields')))
+function account(view){
+ document.body.classList.add('accountView')
+ const isDriver=native?window.Vault.role()==='driver':view==='driver'
+ role(isDriver)
+ el('onboard').hidden=!isDriver||!el('consent').checked
+ el('driver').open=isDriver
+ if(view==='personal'||view==='security')el(view).open=true
+ window.scrollTo(0,0)
+ if(token){
+  const target=view==='driver'&&!el('onboard').hidden?'onboard':view==='security'?'security':!el('active').hidden?'active':'name'
+  el(target).scrollIntoView({block:'center'})
+ }
+}
+try{
+ syncCity=city({account,native,
+ history:async()=>(await api('/rest/v1/rpc/moto_my_trips',{})).map(t=>({...t,state:labels[t.status]})),
+ request:(a,b)=>{
+  el('pickup').value=a;el('destination').value=b
+  account('trip');el('routeForm').requestSubmit()
+ }})
+}catch{account('login');el('goMap').hidden=true}
+if(location.search.includes('error=')||location.hash.includes('error=')||driving)account(driving?'driver':'login')
+
 if(native){el('footer').hidden=true;el('tabs').style.display='none'}
 function step(sent){
  waiting=sent
@@ -88,13 +116,17 @@ el('change').onclick=()=>{step(false);el('msg').textContent=''}
 async function openAccount(){
  const session=checked(await auth.getSession()).session
  el('loading').hidden=true
- if(!session){reset();return}
+ if(!session){reset();syncCity('');return}
  token=session.access_token
  el('login').hidden=el('try').hidden=true
  el('account').hidden=false
  el('driver').open=driving
  el('panel').hidden=true
- if(await renderAccount(driving))return update()
+ userId=session.user.id
+ const tester=await renderAccount(driving)
+ if(tester)await update()
+ syncCity(userId)
+ if(el('personal').open||!el('active').hidden||driving||!el('newPassword').hidden)account(driving?'driver':'trip')
 }
 const act=task=>run(task)
 bindProfile(act,openAccount)
@@ -107,16 +139,21 @@ for(const [form,task] of Object.entries({
 }))el(form).onsubmit=e=>{e.preventDefault();run(task)}
 document.querySelectorAll('[data-action]').forEach(btn=>btn.onclick=()=>run(()=>update(btn.dataset.action,el('passcode').value)))
 auth.onAuthStateChange((event,session)=>{
- if(event==='SIGNED_OUT'){reset();location.replace(location.pathname+location.search)}
- if(event==='PASSWORD_RECOVERY') el('newPassword').hidden=false
+ if(event==='SIGNED_OUT'){reset();sessionStorage.removeItem('city-draft');sessionStorage.removeItem('mode');location.replace(location.pathname)}
+ if(event==='PASSWORD_RECOVERY'){el('newPassword').hidden=false;account('security')}
  if(session)token=session.access_token
 })
 run(async()=>{
  try{
-  checked(await auth.initialize())
+  const init=await auth.initialize();if(init.error)account('login');checked(init)
   await openAccount()
-  if(location.search.includes('error='))return 'Acceso cancelado. Vuelve a intentarlo.'
- }finally{
+  if(!token&&new URLSearchParams(location.search).has('code')){
+   window.history.replaceState({},'',location.pathname)
+   account('login')
+   return 'No se pudo recuperar la sesión. Inicia y termina el acceso en la misma pestaña.'
+  }
+  if(location.search.includes('error=')||location.hash.includes('error='))return 'Acceso cancelado. Vuelve a intentarlo.'
+ }catch(e){account('login');throw e}finally{
   el('loading').hidden=true
   if(el('account').hidden)el('login').hidden=false
  }

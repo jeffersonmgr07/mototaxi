@@ -66,6 +66,10 @@ begin
  assert public.mototaxi('accept',t)->>'available'='940';
  perform public.mototaxi('cancel',t);
  assert public.mototaxi('cancel',t)->>'available'='970';
+ assert jsonb_array_length(public.moto_my_trips())>=2;
+ assert not ((public.moto_my_trips()->0) ? 'pin');
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
+ assert public.moto_my_trips()='[]'::jsonb;
 end $$;
 reset role;
 select event,count(*) from moto.entries group by event;

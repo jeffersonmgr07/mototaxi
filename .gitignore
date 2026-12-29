@@ -5,3 +5,6 @@ web/session.js
 .env
 build/
 out/
+
+web/leaflet.js
+web/leaflet.css

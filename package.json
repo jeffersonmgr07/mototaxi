@@ -3,11 +3,12 @@
   "private": true,
   "scripts": {
     "test": "npm run build && node --check web/piloto.js && node tests/run.mjs",
-    "build": "esbuild src/auth.js --bundle --format=esm --target=es2020 --minify --outfile=web/session.js"
+    "build": "esbuild src/auth.js --bundle --format=esm --target=es2020 --minify --outfile=web/session.js && cp node_modules/leaflet/dist/leaflet.js node_modules/leaflet/dist/leaflet.css web/"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@supabase/auth-js": "2.121.0",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "leaflet": "1.9.4"
   }
 }

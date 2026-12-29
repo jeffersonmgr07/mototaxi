@@ -79,8 +79,8 @@ export function doLogin(run,refresh){
   checked(await auth.verifyOtp({phone,token:el('otp').value,type:'sms'}));await refresh()
  })}
 }
-const labels={plate:'Placa',document:'DNI o CE',license:'Licencia',brand:'Marca',model:'Modelo',color:'Color'}
-const files={identity:'Documento de identidad',license:'Licencia',portrait:'Foto personal',vehicle:'Foto del vehículo',insurance:'SOAT o CAT',permit:'Permiso de circulación'}
+const labels={birth:'Fecha de nacimiento',expiry:'Vencimiento del documento',year:'Año de fabricación',plate:'Placa',document:'DNI o CE',license:'Licencia',brand:'Marca',model:'Modelo',color:'Color'}
+const files={reverse:'Reverso de identificación',identity:'Frente de identificación',license:'Licencia',portrait:'Foto personal',vehicle:'Foto del vehículo',insurance:'SOAT o CAT',permit:'Permiso de circulación'}
 let runner,restore,uid,dossier,people=[]
 function field(parent,label,id,type='text',value=''){
  const l=document.createElement('label'),i=document.createElement('input')
@@ -102,9 +102,9 @@ function queue(){
   summary.textContent=label;box.append(summary);list.append(box)
   if(f){
    line(box,[f.plate,...Object.keys(labels).slice(1).map(k=>f.vehicle[k])].join(' · '))
-   if(f.state==='pending_review')for(const [key,title] of Object.entries(files))button(box,title,async()=>{
+   if(f.state==='pending_review')for(const [key,title] of Object.entries(files))if(f.docs[key])button(box,title,async()=>{
     const path=f.docs[key]
-    if(!path.startsWith(p.id+'/'+key+'/'))throw Error('Ruta inválida')
+    if(!path?.startsWith(p.id+'/'+(key==='reverse'?'identity':key)+'/'))throw Error('Ruta inválida')
     const result=await request('/storage/v1/object/sign/moto-evidence/'+path,{expiresIn:60})
     const a=document.createElement('a');a.href=url+'/storage/v1'+result.signedURL;a.rel='noreferrer noopener';a.target='_blank';a.textContent='Abrir durante 60 segundos';box.append(a)
    })
@@ -149,7 +149,7 @@ export function bindProfile(run,refresh){
     const file=el('f_'+k).files[0];if(!file)continue
     const ext=({'image/jpeg':'jpg','image/png':'png','application/pdf':'pdf'})[file.type]
     if(!ext||file.size>4194304||!file.size)return 'Revisa el formato y tamaño de los archivos.'
-    docs[k]=uid+'/'+k+'/'+crypto.randomUUID()+'.'+ext
+    docs[k]=uid+'/'+(k==='reverse'?'identity':k)+'/'+crypto.randomUUID()+'.'+ext
     await request('/storage/v1/object/moto-evidence/'+docs[k],file)
    }
    await call(op,{plate:el('d_plate').value,vehicle,docs});await refresh();return op==='draft'?'Borrador guardado.':'Expediente enviado.'
@@ -171,10 +171,13 @@ export async function renderAccount(driver){
  el('onboard').hidden=!c||!driver
  el('progress').textContent=(({pending_review:'En revisión',approved:'Aprobado',corrections_required:'Por corregir',rejected:'Rechazado',draft:'Borrador'})[f?.state]||'Nueva solicitud')+' '+(f?.reason||'')
  el('evidence').hidden=!!f&&!['draft','corrections_required'].includes(f.state)
- const parent=el('fields');parent.replaceChildren()
- for(const [k,title] of Object.entries(labels))field(parent,title,'d_'+k,'text',k==='plate'?f?.plate:f?.vehicle?.[k])
+ const parent=el('fields')
+ for(const img of parent.querySelectorAll('img[src]'))URL.revokeObjectURL(img.src)
+ parent.replaceChildren()
+ for(const [k,title] of Object.entries(labels))field(parent,title,'d_'+k,['birth','expiry'].includes(k)?'date':k==='year'?'number':'text',k==='plate'?f?.plate:f?.vehicle?.[k])
  el('d_plate').pattern='[A-Za-z0-9\\-]{5,10}'
  for(const [k,title] of Object.entries(files))field(parent,title+(f?.docs[k]?' · cargado':''),'f_'+k,'file').required=!f?.docs[k]
+ parent.dispatchEvent(new Event('ready'))
  el('keys').hidden=!(await pass())
  el('keyList').replaceChildren()
  if(!el('keys').hidden)for(const key of checked(await auth.passkey.list()))button(el('keyList'),'Eliminar '+(key.friendly_name||key.created_at),async()=>{

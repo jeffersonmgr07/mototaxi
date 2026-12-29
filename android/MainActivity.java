@@ -16,6 +16,16 @@ import java.util.Collections;
 
 public final class MainActivity extends Activity {
  private WebView web;
+ private GeolocationPermissions.Callback locationCallback;
+ private String locationOrigin;
+ @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+  super.onRequestPermissionsResult(request,permissions,results);
+  if(request==37 && locationCallback!=null){
+   boolean granted=checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION")==0;
+   locationCallback.invoke(locationOrigin,granted,false);
+   locationCallback=null;
+  }
+ }
  private static final String HOST="appassets.androidplatform.net";
  private static final String API="efoymqtsceiouueiezxa.supabase.co";
  private boolean local(Uri u){return "https".equals(u.getScheme()) && HOST.equals(u.getHost());}
@@ -111,6 +121,12 @@ public final class MainActivity extends Activity {
   web.setVisibility(View.INVISIBLE);
   web.addJavascriptInterface(vault,"Vault");
   web.setWebChromeClient(new WebChromeClient(){
+   @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback cb){
+    if(!local(Uri.parse(origin))||locationCallback!=null){cb.invoke(origin,false,false);return;}
+    if(checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION")==0){cb.invoke(origin,true,false);return;}
+    locationCallback=cb;locationOrigin=origin;
+    requestPermissions(new String[]{"android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION"},37);
+   }
    @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams params){
     if(files!=null)files.onReceiveValue(null);
     files=cb;
@@ -120,6 +136,7 @@ public final class MainActivity extends Activity {
    }
   });
   WebSettings s=web.getSettings();
+  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.5 (app.motodriver.lat)");
   s.setJavaScriptEnabled(true);
   s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false);
@@ -133,6 +150,10 @@ public final class MainActivity extends Activity {
    @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
     Uri u=req.getUrl();
     if("https".equals(u.getScheme()) && API.equals(u.getHost()) && !req.isForMainFrame())return null;
+    if("https".equals(u.getScheme())&&!req.isForMainFrame()&&"GET".equals(req.getMethod())){
+     if("tile.openstreetmap.org".equals(u.getHost())&&u.getPath().matches("/[0-9]+/[0-9]+/[0-9]+[.]png"))return null;
+     if("photon.komoot.io".equals(u.getHost())&&"/api/".equals(u.getPath()))return null;
+    }
     String path=u.getPath();
     if(local(u)&&path!=null&&path.matches("/[a-zA-Z0-9_-]+[.](html|js|webmanifest|svg|png|css)")){
      String type=path.endsWith(".js")?"application/javascript":path.endsWith(".svg")?"image/svg+xml":path.endsWith(".png")?"image/png":path.endsWith(".css")?"text/css":path.endsWith(".html")?"text/html":"application/manifest+json";
