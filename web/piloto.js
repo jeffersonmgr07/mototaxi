@@ -144,7 +144,7 @@ async function orderRoute(a,b,n){
  if(pending.id){exchange.start();return 'Ya tienes una búsqueda. Puedes continuarla o cancelarla.'}
  await exchange.plan(a,b,n)
 }
-el('returnPlan').onclick=()=>el('goMap').click()
+el('returnPlan').onclick=()=>el('goMap').onclick?.()
 el('retryAccess').onclick=()=>run(openAccount)
 const driverPage=workspace(api,run,()=>update(),money,address,labels,()=>userId)
 function account(view){
@@ -211,7 +211,7 @@ async function openAccount(){
   const pending=await api('/rest/v1/rpc/moto_market',{op:'mine',data:{}})
   if(pending.id){account('market');exchange.start();return}
  }
- if(!driving&&!el('personal').open&&el('active').hidden&&el('newPassword').hidden&&['personal','login'].includes(document.body.dataset.screen))el('goMap').click()
+ if(!driving&&!el('personal').open&&el('active').hidden&&el('newPassword').hidden&&['personal','login'].includes(document.body.dataset.screen))el('goMap').onclick?.()
  if(el('personal').open||!el('active').hidden||driving||!el('newPassword').hidden)account(!el('newPassword').hidden?'security':el('personal').open?'personal':driving?'driver':'trip')
 }
 const act=task=>run(task)

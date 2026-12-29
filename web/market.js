@@ -197,7 +197,7 @@ export function market(api,run,refresh,startNative){
   for(const [reason,label] of Object.entries({distance:'Conductores muy lejos',price:'Tarifa alta',accident:'Lo pedí por error',route:'Quiero cambiar la ruta',empty:'No recibí propuestas',other:'Encontré otra opción',skip:'Omitir y cancelar'})){
    button(choices,label,()=>run(async()=>{
     await rpc('cancel_search',{id,reason});sheet.close();automatic=false
-    offers({});$('goMap').click()
+    offers({});$('goMap').onclick?.()
    })).className='alt'
   }
   $('keepSearch').onclick=()=>sheet.close()
@@ -317,7 +317,7 @@ export function market(api,run,refresh,startNative){
    if(stamp===epoch&&subscribed)locationFix=p
   },()=>{locationFix=null},{maximumAge:60000,timeout:5000})
   if(!subscribed)return
-  const next=JSON.stringify(rows)
+  const next=JSON.stringify(rows.filter(f=>left(f.expires)>0))
   if(!force&&next===feedKey)return
   feedKey=next
   for(const m of maps)m.remove()
@@ -335,7 +335,7 @@ export function market(api,run,refresh,startNative){
    maps.push(routeMap(m,[f.lat,f.lon],[f.endlat,f.endlon],false))
    put(card,'small','Mapa aproximado · '+(f.mine?'Tu oferta '+money(f.mine):'Sugerido '+money(f.suggested)))
    const read=selector(card,Math.min(f.maximum,Math.max(f.offer,drafts.get(f.id)||f.mine||f.offer)),f.offer,f.maximum,v=>{drafts.set(f.id,v);send.textContent=v===f.offer?'Ofrecer su tarifa':'Enviar contraoferta'})
-   const act=op=>()=>run(async()=>{if(!subscribed)return;await rpc(op,{id:f.id,price:read(),minutes:estimate(f)});await inbox()})
+   const act=op=>()=>run(async()=>{if(!subscribed||!left(f.expires))return 'Solicitud vencida';await rpc(op,{id:f.id,price:read(),minutes:estimate(f)});await inbox()})
    const send=button(card,f.mine?'Actualizar propuesta':'Ofrecer su tarifa',act('bid'))
    if(f.mine)button(card,'Retirar',act('withdraw')).className='alt'
    else button(card,'Descartar',()=>{dismissed.add(f.id);card.remove()}).className='alt'
@@ -396,7 +396,7 @@ export function market(api,run,refresh,startNative){
    if(riders>3&&!confirm('Se necesitan al menos '+Math.ceil(riders/3)+' vehículos. ¿Buscar propuestas para todo el grupo?'))return
    await rpc('post',{...data,price:get()});box.hidden=true;await poll();window.scrollTo(0,0)
   }))
-  button(box,'Cancelar solicitud',()=>{box.hidden=true;removePreview();$('goMap').click()}).className='alt'
+  button(box,'Cancelar solicitud',()=>{box.hidden=true;removePreview();$('goMap').onclick?.()}).className='alt'
   window.scrollTo(0,0)
  }}
 }
