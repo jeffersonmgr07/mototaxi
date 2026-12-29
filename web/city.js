@@ -28,7 +28,7 @@ const encode=p=>p.name.slice(0,65)+' ('+coords(p)+')'
 const valid=p=>p&&typeof p.name==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<86&&Math.abs(p.lng)<181
 function read(k,def){try{return JSON.parse(localStorage.getItem(k))??def}catch{return def}}
 function write(k,data){try{localStorage.setItem(k,JSON.stringify(data));return true}catch{return false}}
-export function city({account,request,history,driver,native}){
+export function city({account,request,history,native}){
  document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',svg(b.dataset.i)))
  let uid='',pickup=plaza,dest=null,mode='home',editing='to',saved=[],recent=[],timer,search,geo=0
  // Carry one unfinished selection through the OAuth round trip in this tab.
@@ -79,7 +79,7 @@ export function city({account,request,history,driver,native}){
   map.invalidateSize({pan:false});layer.clearLayers()
   if(mode==='adjust'){focus((editing==='to'&&dest)||pickup,17);return}
   marker(pickup,'from')
-  if(!dest){focus(pickup,16);return}
+  if(!dest){focus(pickup,16);labelPosition();return}
   marker(dest,'to')
   map.fitBounds([point(pickup),point(dest)],{paddingTopLeft:[desktop()?465:46,90],paddingBottomRight:[48,60],maxZoom:17,animate:false})
  }
@@ -91,8 +91,10 @@ export function city({account,request,history,driver,native}){
   $('markerLabel').lastElementChild.textContent=pickup.name
   $('place').textContent=pickup===plaza?'Pachacámac':'Tu punto de recojo'
   $('recent').replaceChildren()
+  const change=row($('recent'),'dot',pickup.name,'Cambiar punto de recojo',()=>find('from'))
+  change.classList.add('changePickup')
   for(const p of recent.slice(0,2))row($('recent'),'clock',p.name,p.detail||coords(p),()=>set('to',p))
-  if(!recent.length)row($('recent'),'gps','Usar mi ubicación','Permitir GPS para el recojo',locate)
+  if(!recent.length&&pickup===plaza)row($('recent'),'gps','Usar mi ubicación','Permitir GPS para el recojo',locate)
   row($('recent'),'save','Mis direcciones',saved.length?saved.length+' guardadas':'Guardar y elegir lugares',addresses)
   if(next==='plan'){
    for(const [id,p] of [['from',pickup],['to',dest]]){
@@ -105,10 +107,15 @@ export function city({account,request,history,driver,native}){
   }
   draw()
  }
- new ResizeObserver(()=>{if(mode!=='adjust')draw();else map.invalidateSize()}).observe($('terrain'))
+ new ResizeObserver(()=>{if(mode==='plan')draw();else map.invalidateSize({pan:true,animate:false})}).observe($('terrain'))
  map.on('click',e=>{if(mode==='adjust')focus(e.latlng,map.getZoom())})
  map.on('movestart',()=>{$('markerLabel').hidden=true})
- map.on('moveend',()=>{$('markerLabel').hidden=mode!=='home'||map.distance(center(),point(pickup))>12})
+ function labelPosition(){
+  const off=mode!=='home'||map.distance(center(),point(pickup))>12||$('map').clientHeight<320
+  $('markerLabel').hidden=off
+  $('terrain').classList.toggle('offCenter',off)
+ }
+ map.on('moveend',labelPosition)
  function locate(){
   if(!navigator.geolocation)return tell('Elige el punto manualmente en el mapa.')
   const ticket=++geo;tell('Obteniendo ubicación…')
@@ -131,7 +138,7 @@ export function city({account,request,history,driver,native}){
  $('dismiss').onclick=()=>$('finder').close()
  $('finder').onclose=()=>search?.abort()
  $('where').onclick=$('to').onclick=()=>find('to')
- $('markerLabel').onclick=$('from').onclick=()=>find('from')
+ $('markerLabel').onclick=$('from').onclick=() =>find('from')
  $('choose').onclick=()=>{
   $('finder').close();$('reference').value=$('address').value.trim();$('editing').textContent=editing==='from'?'Ajusta el recojo':'Ajusta la llegada';show('adjust')
  }
@@ -226,6 +233,15 @@ export function city({account,request,history,driver,native}){
    }
   })
   add('shield','Seguridad',()=>account('security'))
+  if(!native)add('bike','Descargar para Android',()=>{
+   const target=list('Descargar para Android')
+   const release=document.createElement('a')
+   release.href='https://github.com/jeffersonmgr07/mototaxi/releases'
+   release.textContent='Ver versiones y descargar APK'
+   const warning=document.createElement('p')
+   warning.textContent='Prueba cerrada. Elige Pasajero o Conductor en la sección Assets de la última versión disponible.'
+   target.append(warning,release)
+  })
   if(uid)add('bike','Mi viaje',()=>account('trip'))
   if(!native||window.Vault.role()==='driver'){const drive=add('bike','Modo conductor',()=>account('driver'));drive.id='drive';drive.className=''}
   d.showModal()

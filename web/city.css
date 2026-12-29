@@ -79,3 +79,25 @@ dialog::backdrop{background:#06160f70}
 #markerLabel{pointer-events:auto}
 #account .line{margin-top:12px}#personal,#security{scroll-margin-top:90px}
 #drawerBody{padding-bottom:env(safe-area-inset-bottom)}
+#recent .changePickup{display:none}
+@media(max-height:680px){#recent .changePickup{display:flex}}
+#recent .row:nth-child(2){border-top:none}
+#fields dialog{padding:24px}
+#fields dialog strong{display:block;font-size:14px;color:#00633e;margin:14px 0}
+#fields .example{display:grid;place-items:center;background:var(--light);border-radius:16px;padding:20px}
+#fields .example svg{width:min(190px,80%);height:auto}
+#fields .addPhoto{background:var(--light);color:#00633e}
+#fields input[type=file]::file-selector-button{display:none}
+#fields input[type=file]{width:100%}
+#fields input[type=file]:invalid{color:#66716c}
+#fields dialog .row{margin:0}
+
+#fields .vehicleChoice{justify-content:start;background:#f4f7f5;color:var(--ink);text-align:left;gap:16px}
+#fields .vehicleChoice img{width:58px;height:58px}
+.vehicleChoice small{display:block;font-size:13px}
+.vehicleChoice b{margin-left:auto;font-size:24px}
+#fields label input:focus{outline-color:var(--green)}
+#drawer .row small{color:#67736d}
+#finder,#list{overscroll-behavior:contain}
+#drawerBody .row{flex-shrink:0}
+#drawerBody #drive{flex-shrink:0}
