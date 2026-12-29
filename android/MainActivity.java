@@ -144,6 +144,8 @@ public final class MainActivity extends Activity {
   s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   web.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){Uri u=req.getUrl();
+    if(req.isForMainFrame()&&req.hasGesture()&&local(Uri.parse(view.getUrl()))&&(u.toString().matches("tel:[+]519[0-9]{8}")||u.toString().matches("https://wa[.]me/519[0-9]{8}"))){
+     try{startActivity(new Intent("tel".equals(u.getScheme())?Intent.ACTION_DIAL:Intent.ACTION_VIEW,u));}catch(android.content.ActivityNotFoundException ignored){} return true;}
     if(local(u)&&"/demo.html".equals(u.getPath())){view.removeJavascriptInterface("Vault");}
     if(local(u)&&"/piloto.html".equals(u.getPath())){view.addJavascriptInterface(vault,"Vault");view.loadUrl(home());return true;}
     return !local(u);}
@@ -152,7 +154,7 @@ public final class MainActivity extends Activity {
     if("https".equals(u.getScheme()) && API.equals(u.getHost()) && !req.isForMainFrame())return null;
     if("https".equals(u.getScheme())&&!req.isForMainFrame()&&"GET".equals(req.getMethod())){
      if("tile.openstreetmap.org".equals(u.getHost())&&u.getPath().matches("/[0-9]+/[0-9]+/[0-9]+[.]png"))return null;
-     if("photon.komoot.io".equals(u.getHost())&&"/api/".equals(u.getPath()))return null;
+     if("photon.komoot.io".equals(u.getHost())&&("/api/".equals(u.getPath())||"/reverse".equals(u.getPath())))return null;
     }
     String path=u.getPath();
     if(local(u)&&path!=null&&path.matches("/[a-zA-Z0-9_-]+[.](html|js|webmanifest|svg|png|css)")){

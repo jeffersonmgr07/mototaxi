@@ -56,12 +56,13 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
    <div class="between"><h2>Tu viaje</h2><button class="plain" id="clear">Cerrar</button></div>
    <button class="row" id="from" data-i="dot"></button>
    <button class="row" id="to" data-i="pin"></button>
-   <small id="info"></small>
+   <small id="info"></small><small id="estimate" aria-live="polite"></small>
    <button id="order"></button>
   </div>
   <div id="adjust" hidden>
    <h2 id="editing"></h2><p>Mueve el mapa hasta ubicar el punto bajo el marcador.</p>
-   <input id="reference" placeholder="Referencia opcional" aria-label="Referencia del punto" maxlength="60">
+   <input id="reference" placeholder="Nombre o referencia opcional" aria-label="Referencia del punto" maxlength="60">
+   <small>Sin referencia, Photon buscará una dirección cercana al punto seleccionado.</small>
    <div class="between"><button class="plain" id="back">Volver</button><button id="confirmPoint">Confirmar punto</button></div>
   </div>
  </div>
@@ -108,10 +109,18 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <form id="newPassword" hidden><label>Nueva contraseña<input type="password" id="replacement" autocomplete="new-password" minlength="12" required></label><button>Guardar contraseña</button></form>
 <details id="personal"><summary>Mi perfil</summary>
 <form id="profile">
+<div id="portraitBox"><label aria-label="Cambiar foto"><img id="avatar" alt="" hidden><span>+</span><input id="photo" type="file" accept="image/jpeg,image/png"></label></div>
+<button class="plain" id="removePhoto" type="button" hidden>Quitar foto</button>
 <label>Nombres<input id="first" required maxlength="48" autocomplete="given-name"></label>
 <label>Apellidos<input id="last" required maxlength="48" autocomplete="family-name"></label>
+<label>Correo electrónico<input readonly id="profileEmail"></label>
+<label>Ciudad<input id="locality" maxlength="48" required></label>
 <label>Celular de contacto · Perú +51<input id="mobile" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9" required></label>
 <small id="verified">Tu celular no se usará para recuperar la cuenta.</small>
+<label><input type="checkbox" id="optPhone"> Compartir mi celular verificado para llamadas y WhatsApp desde la aceptación hasta iniciar el viaje.</label>
+<details><summary>Como conductor · Yape y Plin</summary><p>Opcional. Los números que indiques se mostrarán al pasajero desde la aceptación hasta finalizar o cancelar. Déjalos vacíos para ocultarlos.</p>
+<label>Yape<input id="yape" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label>
+<label>Plin<input id="plin" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label></details>
 <p>Prueba cerrada. No hay viajes ni cobros reales. Guardamos tus datos en Supabase para gestionar el perfil, contacto y acceso al piloto. Solo el equipo autorizado revisa expedientes. Usa datos de ensayo.</p>
 <label><input type="checkbox" id="consent" style="width:auto" required> Acepto estas condiciones de prueba y el uso descrito de mis datos.</label><button>Guardar perfil</button></form></details>
 <details id="security"><summary>Seguridad y sesiones</summary>
@@ -119,21 +128,52 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <div id="keys" hidden><button id="addKey">Registrar llave de acceso</button><div id="keyList"></div></div>
 <div id="mfa" hidden><button id="enroll" class="alt">Vincular autenticador</button><img id="qr" hidden width="200" alt="QR temporal para autenticador"><label>Código del autenticador<input inputmode="numeric" id="totp" maxlength="6"></label><button id="elevate">Validar segundo factor</button></div>
 <button id="others" class="alt">Cerrar otras sesiones</button><button class="alt" id="global">Salir de todos los dispositivos</button></details>
+<details id="academy"><summary>Buenos conductores · Opcional</summary><div id="lessons"></div></details>
 <section id="onboard" hidden><h2>Registro de conductor</h2><p id="progress"></p>
 <form id="evidence"><small>Solo documentos ficticios. JPG, PNG o PDF de hasta 4 MB por archivo.</small>
 <div id="fields"></div><button value="draft" formnovalidate class="alt">Guardar borrador</button><button value="submit">Enviar a revisión</button></form></section>
-<section id="review" hidden><h2>Revisión del piloto</h2><input id="filter" placeholder="Buscar por nombre, celular o estado"><div id="queue"></div></section>
+<section id="review" hidden><h2>Revisión del piloto</h2><details id="zones"><summary>Zonas y tarifas</summary>
+<p>Toca el mapa para trazar, arrastra los vértices o selecciona una zona para editarla. El nombre identifica la zona. Cambiarlo crea otra.</p>
+<div id="editor"></div>
+<div class="line"><button id="undo">Deshacer</button><button id="blank">Nueva</button></div>
+<form id="area">
+<label>Nombre<input required name="code"></label>
+<label>Tipo <select name="kind"><option>urbana</option><option>comercial</option><option>rural</option><option>alejada</option><option>pendiente</option><option>difícil</option><option>cerrada</option></select></label>
+<label>Prioridad<input type="number" name="priority" required value="1"></label>
+<label>Recargo de llegada en céntimos<input name="extra" type="number" min="0" value="0" required></label>
+<label>Atributos administrativos (JSON)<textarea required name="attributes" id="attrs">{"fuente":"","pendiente":"","acceso":"","verificado":""}</textarea></label>
+<label>Polígono GeoJSON<textarea required id="polygon" name="geometry"></textarea></label>
+<button type="button" class="alt" id="import">Ver polígono</button>
+<label><input type="checkbox" id="enabled" style="width:auto"> Activa para cotizaciones</label>
+<button>Guardar zona</button></form>
+<button id="export" class="alt">Exportar zonas GeoJSON</button>
+<form id="pair"><h2>Ruta de ida</h2>
+<label>Zona de origen<input name="origin" required></label>
+<label>Zona de llegada<input name="destination" required></label>
+<label>Distancia verificada en km<input type="number" step="0.01" name="km"></label>
+<label>Tarifa fija opcional en céntimos<input type="number" step="50" min="300" name="fixed"></label>
+<label>Fuente de verificación<input name="source" required></label><button>Guardar ruta</button></form>
+<div id="pairs"></div>
+<form id="price"><h2>Tarifas en céntimos</h2>
+<label>Mínimo<input name="base" required type="number" step="50" min="300"></label>
+<label>Km incluidos<input name="included" required type="number" step=".1"></label>
+<label>Por km hasta 3 km<input name="rate1" required type="number"></label>
+<label>Por km de 3 a 5 km<input name="rate2" required type="number"></label>
+<label>Por km adicional<input name="rate3" required type="number"></label>
+<label>Distancia máxima en km<input name="max_km" required type="number" max="20"></label><button>Guardar tarifas</button></form>
+</details>
+<input id="filter" placeholder="Buscar por nombre, celular o estado"><div id="queue"></div></section>
 <p id="notice"></p>
 <div id="panel" hidden>
 <div id="balance" hidden>Disponible para comisiones<b id="available"></b><small id="held"></small></div>
 <section id="active" hidden>
 <h2 id="status"></h2><p id="route"></p><strong id="pin"></strong>
-<label id="share">Código para el conductor<input readonly id="code"></label>
+<div id="peer" hidden></div><label id="share">Código para el conductor<input readonly id="code"></label>
 <label id="check">PIN del pasajero<input id="passcode" inputmode="numeric" maxlength="6"></label>
 <button data-action="arrive">Marcar llegada</button><button data-action="start">Validar PIN e iniciar</button>
 <button data-action="finish">Terminar viaje</button><button data-action="cancel" class="alt">Cancelar viaje</button>
 </section>
-<section id="request"><h2>Solicitar como pasajero</h2>
+<div id="ratings"></div><section id="request"><h2>Solicitar como pasajero</h2>
 <form id="routeForm"><label>Recojo<input id="pickup" required minlength="3" maxlength="100" placeholder="Paradero Central"></label>
 <label>Destino<input id="destination" required minlength="3" maxlength="100" placeholder="Mercado"></label>
 <button>Solicitar por S/ 3,00</button></form></section>

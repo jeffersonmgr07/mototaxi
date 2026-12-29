@@ -1,3 +1,5 @@
+import {territory} from './territory.js'
+import {community} from './service.js'
 import {city} from './city.js'
 import {steps} from './steps.js'
 import {auth,checked,callback,options,native,settings,call,bindProfile,renderAccount,doLogin} from './session.js'
@@ -21,7 +23,11 @@ async function api(path,body){
  }
  return data
 }
+const social=community(api,run)
+let watch=null
 function reset(){
+ clearInterval(watch);social.clear();el('ratings').replaceChildren()
+ el('avatar').removeAttribute('src');el('lessons').replaceChildren()
  token=''; trip=null
  el('login').hidden=el('try').hidden=false;step(false); el('account').hidden=el('panel').hidden=true;el('queue').replaceChildren();el('fields').replaceChildren()
  for(const id of ['pin','route','name','msg','available','held']) el(id).textContent=''
@@ -43,6 +49,18 @@ async function update(action='view',a='',b='',id=trip){
  if(action==='apply')return update()
  trip=s.ride
  const open=trip&&!['cancelled','completed'].includes(s.status)
+ clearInterval(watch)
+ social.contact(s)
+ if(open)watch=setInterval(async()=>{
+  if(document.hidden||busy)return
+  const previous=trip
+  try{
+   const latest=await api('/rest/v1/rpc/mototaxi',{action:'view',trip:null,a:'',b:''})
+   if(busy||previous!==trip||!token)return
+   if(latest.status!==s.status||latest.ride!==trip){social.clear();await update()}
+   else await social.contact(latest)
+  }catch{social.clear()}
+ },12000)
  el('panel').hidden=false
  el('active').hidden=!trip
  el('status').textContent=labels[s.status]||''
@@ -63,6 +81,7 @@ async function update(action='view',a='',b='',id=trip){
  el('apply').hidden=true
  el('accept').hidden=s.application!=='approved'
  el('application').textContent=({submitted:'En revisión. Bono pendiente de aprobación.',approved:'Conductor de prueba aprobado.',suspended:'Cuenta suspendida.',rejected:'Solicitud rechazada.'})[s.application]||'Requiere aprobación del operador.'
+ if(open)el('ratings').replaceChildren();else await social.pending().catch(()=>{el('ratings').textContent='Actualiza para ver calificaciones pendientes.'})
 }
 
 let driving=false,waiting=false,again=0,phone=''
@@ -88,12 +107,12 @@ function account(view){
  if(view==='personal'||view==='security')el(view).open=true
  window.scrollTo(0,0)
  if(token){
-  const target=view==='driver'&&!el('onboard').hidden?'onboard':view==='security'?'security':!el('active').hidden?'active':'name'
-  el(target).scrollIntoView({block:'center'})
+  const target=view==='personal'?'personal':view==='driver'&&!el('onboard').hidden?'onboard':view==='security'?'security':!el('active').hidden?'active':'name'
+  el(target).scrollIntoView({block:target==='personal'?'start':'center'})
  }
 }
 try{
- syncCity=city({account,native,
+ syncCity=city({account,native,quote:territory(api,run),
  history:async()=>(await api('/rest/v1/rpc/moto_my_trips',{})).map(t=>({...t,state:labels[t.status]})),
  request:(a,b)=>{
   el('pickup').value=a;el('destination').value=b
@@ -159,3 +178,5 @@ run(async()=>{
  }
 })
 if(!native && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{})
+
+document.addEventListener('visibilitychange',()=>{if(document.hidden)social.clear()})

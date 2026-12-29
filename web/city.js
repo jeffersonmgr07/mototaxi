@@ -23,12 +23,21 @@ function row(parent,i,title,detail,fn){
 const plaza={name:'Plaza de Armas',detail:'Pachacámac, Lima',lat:-12.22991,lng:-76.85946}
 const point=p=>[p.lat,p.lng]
 const coords=p=>p.lat.toFixed(5)+', '+p.lng.toFixed(5)
-const label=p=>p.name+' · '+(p.detail||coords(p))
+const label=p=>p.name+(p.detail?' · '+p.detail:'')
+const unnamed=p=>['Destino en el mapa','Recojo en el mapa','Mi ubicación','Punto elegido'].includes(p.name)
+export function nearby(features){
+ for(const f of features){
+  const v=f.properties
+  const street=[v.street,v.housenumber].filter(Boolean).join(' ')
+  const name=v.name||street||v.district||v.locality
+  if(name)return {name,detail:[...new Set([street,v.district,v.locality,v.city].filter(x=>x&&x!==name))].join(' · ')||'Referencia cercana'}
+ }
+}
 const encode=p=>p.name.slice(0,65)+' ('+coords(p)+')'
 const valid=p=>p&&typeof p.name==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<86&&Math.abs(p.lng)<181
 function read(k,def){try{return JSON.parse(localStorage.getItem(k))??def}catch{return def}}
 function write(k,data){try{localStorage.setItem(k,JSON.stringify(data));return true}catch{return false}}
-export function city({account,request,history,native}){
+export function city({account,request,history,native,quote}){
  document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',svg(b.dataset.i)))
  let uid='',pickup=plaza,dest=null,mode='home',editing='to',saved=[],recent=[],timer,search,geo=0
  // Carry one unfinished selection through the OAuth round trip in this tab.
@@ -64,12 +73,34 @@ export function city({account,request,history,native}){
   m.on('click',()=>find(key))
  }
  const manual=(p,key)=>({lat:p.lat,lng:p.lng,name:key==='to'?'Destino en el mapa':'Recojo en el mapa'})
+ const resolving=new WeakSet()
+ async function resolve(p){
+  if(!unnamed(p)||resolving.has(p))return
+  const owner=uid
+  resolving.add(p)
+  p.name='Punto elegido';p.detail='Buscando dirección…'
+  try{
+   const query=new URLSearchParams({lat:p.lat.toFixed(4),lon:p.lng.toFixed(4),limit:4,radius:0.12})
+   const response=await fetch('https://photon.komoot.io/reverse?'+query,{signal:AbortSignal.timeout(7500),referrerPolicy:'no-referrer'})
+   const result=response.ok&&nearby((await response.json()).features)
+   if(!result)throw Error()
+   Object.assign(p,result)
+  }catch{p.detail='Sin dirección · Agrega una referencia'}
+  finally{resolving.delete(p)}
+  if(owner!==uid)return
+  if(uid&&recent.includes(p))write('recent:'+uid,recent)
+  if(mode==='plan'||mode==='home'){
+   const prev=mode
+   show(prev,false)
+  }
+ }
  function remember(p){
   recent=[p,...recent.filter(r=>coords(r)!==coords(p))].slice(0,6)
   if(uid)write('recent:'+uid,recent)
  }
  function set(key,p){
   geo++
+  resolve(p)
   if(key==='from')pickup=p
   else {dest=p;remember(p)}
   show(dest?'plan':'home')
@@ -83,7 +114,8 @@ export function city({account,request,history,native}){
   marker(dest,'to')
   map.fitBounds([point(pickup),point(dest)],{paddingTopLeft:[desktop()?465:46,90],paddingBottomRight:[48,60],maxZoom:17,animate:false})
  }
- function show(next){
+ let ticket=0
+ function show(next,redraw=true){
   mode=next
   for(const n of ['home','plan','adjust'])$(n).hidden=n!==next
   $('aim').hidden=next!=='adjust'
@@ -93,7 +125,7 @@ export function city({account,request,history,native}){
   $('recent').replaceChildren()
   const change=row($('recent'),'dot',pickup.name,'Cambiar punto de recojo',()=>find('from'))
   change.classList.add('changePickup')
-  for(const p of recent.slice(0,2))row($('recent'),'clock',p.name,p.detail||coords(p),()=>set('to',p))
+  for(const p of recent.slice(0,2))row($('recent'),'clock',p.name,p.detail||'Ver en el mapa',()=>set('to',p))
   if(!recent.length&&pickup===plaza)row($('recent'),'gps','Usar mi ubicación','Permitir GPS para el recojo',locate)
   row($('recent'),'save','Mis direcciones',saved.length?saved.length+' guardadas':'Guardar y elegir lugares',addresses)
   if(next==='plan'){
@@ -101,11 +133,19 @@ export function city({account,request,history,native}){
     const b=$(id);b.querySelector('span')?.remove()
     const s=document.createElement('span');s.textContent=label(p);b.append(s)
    }
+   if(redraw){
+    const current=++ticket
+    $('estimate').textContent=''
+    if(uid&&quote)quote(pickup,dest).then(q=>{
+     if(ticket!==current)return
+     $('estimate').textContent=q.price?'Referencia por zona S/ '+(q.price/100).toFixed(2)+' · Solo simulación':'Sin tarifa zonal verificada · Solo prueba'
+    }).catch(()=>{})
+   }
    const distance=map.distance(point(pickup),point(dest))
    $('info').textContent=distance<10?'Elige dos puntos distintos.':(distance/1000).toFixed(1)+' km en línea recta · Arrastra los marcadores para ajustar.'
    $('order').textContent=!uid?'Iniciar sesión para solicitar':$('panel').hidden?'Ver acceso al piloto':!$('active').hidden?'Ver viaje en curso':'Solicitar por S/ 3,00'
   }
-  draw()
+  if(redraw)draw()
  }
  new ResizeObserver(()=>{if(mode==='plan')draw();else map.invalidateSize({pan:true,animate:false})}).observe($('terrain'))
  map.on('click',e=>{if(mode==='adjust')focus(e.latlng,map.getZoom())})
@@ -131,7 +171,7 @@ export function city({account,request,history,native}){
   geo++;editing=key
   $('findTitle').textContent=key==='from'?'Punto de recojo':'¿A dónde vamos?'
   $('address').value='';$('results').replaceChildren()
-  for(const p of [...saved,...recent,plaza].slice(0,6))row($('results'),'pin',p.name,p.detail||coords(p),()=>select(p))
+  for(const p of [...saved,...recent,plaza].slice(0,6))row($('results'),'pin',p.name,p.detail||'Ver en el mapa',()=>select(p))
   $('finder').showModal();$('address').focus()
  }
  function select(p){$('finder').close();set(editing,p)}
@@ -168,7 +208,7 @@ export function city({account,request,history,native}){
     const [lng,lat]=g.coordinates
     const name=v.name||[v.street,v.housenumber].filter(Boolean).join(' ')
     const p={lat,lng,name,detail:[v.name?v.street:null,v.district,v.city].filter(Boolean).join(', ')}
-    if(name&&valid(p))row(box,'pin',name,p.detail||coords(p),()=>select(p))
+    if(name&&valid(p))row(box,'pin',name,p.detail||'Ver en el mapa',()=>select(p))
    }
    if(!box.childElementCount)box.textContent='Sin resultados. Prueba otra calle o elige en el mapa.'
   }catch{if(search===ac)box.textContent='Buscador no disponible. Elige el punto en el mapa.'}
@@ -190,24 +230,28 @@ export function city({account,request,history,native}){
   if(!uid){box.textContent='Se guardan temporalmente hasta salir de esta página.'}
   for(const [i,p] of saved.entries()){
    const line=document.createElement('div');line.className='between';box.append(line)
-   row(line,'save',p.name,p.detail||coords(p),()=>{$('list').close();set('to',p)})
+   row(line,'save',p.name,p.detail||'Ver en el mapa',()=>{$('list').close();set('to',p)})
    const del=row(line,'close','','',()=>{saved.splice(i,1);persist()})
    del.className='plain';del.setAttribute('aria-label','Eliminar '+p.name)
   }
-  function persist(){if(uid&&!write('saved:'+uid,saved))return box.textContent='Sin espacio para guardar.';addresses()}
+  function persist(){if(uid&&!write('saved:'+uid,saved))return box.textContent='Sin espacio para guardar.';show(mode,false);addresses()}
   for(const p of [pickup,dest].filter(Boolean)){
    if(!saved.some(r=>coords(r)===coords(p)))row(box,'plus',p===pickup?'Guardar recojo':'Guardar destino',label(p),()=>{
     const name=prompt('Nombre de la dirección',p.name)?.trim()
     if(name){saved.unshift({...p,name:name.slice(0,48),detail:label(p)});persist()}
    })
   }
+  if(recent.some(unnamed))row(box,'pin','Identificar recientes','Consultar puntos sin nombre en Photon',async()=>{
+   $('list').close()
+   for(const p of recent.filter(unnamed))await resolve(p)
+  })
   if(uid){const t=document.createElement('small');t.textContent='Guardadas en este dispositivo. Al borrar los datos del sitio se eliminan.';box.append(t)}
   if(recent.length)row(box,'close','Borrar recientes','',()=>{recent=[];if(uid)write('recent:'+uid,[]);show(mode);addresses()})
  }
  $('menu').onclick=()=>{
   const d=$('drawer'),box=$('drawerBody');box.replaceChildren()
   const add=(i,t,fn,s='')=>row(box,i,t,s,()=>{d.close();fn()})
-  add('user',uid?$('name').textContent:'Iniciar sesión',()=>account('personal'),uid?'Mi perfil':'Ingresar o registrarme').classList.add('arrow')
+  add('user',uid?'Mi perfil':'Iniciar sesión',()=>account('personal'),uid?$('name').textContent:'Ingresar o registrarme').classList.add('arrow')
   add('city','Ciudad',()=>$('clear').click())
   add('clock','Historial de solicitudes',async()=>{
    if(!uid)return account('login')
@@ -242,7 +286,7 @@ export function city({account,request,history,native}){
    warning.textContent='Prueba cerrada. Elige Pasajero o Conductor en la sección Assets de la última versión disponible.'
    target.append(warning,release)
   })
-  if(uid)add('bike','Mi viaje',()=>account('trip'))
+  if(uid&&!$('active').hidden)add('bike','Estado del viaje',()=>account('trip'))
   if(!native||window.Vault.role()==='driver'){const drive=add('bike','Modo conductor',()=>account('driver'));drive.id='drive';drive.className=''}
   d.showModal()
  }
@@ -256,6 +300,9 @@ export function city({account,request,history,native}){
   if(uid!==id){
    uid=id;saved=uid?read('saved:'+uid,[]).filter(valid):[];recent=uid?read('recent:'+uid,[]).filter(valid):[]
    if(uid&&dest)remember(dest)
+   for(const p of recent.filter(unnamed)){p.name='Punto elegido';p.detail='Identificar en Mis direcciones'}
+
+
   }
   show(dest?'plan':'home')
  }

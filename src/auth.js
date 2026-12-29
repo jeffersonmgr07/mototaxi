@@ -123,8 +123,18 @@ function queue(){
 }
 export function bindProfile(run,refresh){
  runner=run;restore=refresh
+ el('removePhoto').onclick=()=>portrait('')
+ el('photo').onchange=()=>run(async()=>{
+  const f=el('photo').files[0];el('photo').value=''
+  if(!f)return
+  if(!['image/jpeg','image/png'].includes(f.type)||f.size>6000000)return 'Elige un JPG o PNG de hasta 6 MB.'
+  const img=await createImageBitmap(f),size=Math.min(img.width,img.height)
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=200
+  canvas.getContext('2d').drawImage(img,(img.width-size)/2,(img.height-size)/2,size,size,0,0,200,200)
+  img.close();portrait(canvas.toDataURL('image/jpeg',.78))
+ })
  el('profile').onsubmit=e=>{e.preventDefault();run(async()=>{
-  await call('save',{first:el('first').value,last:el('last').value,phone:'+51'+el('mobile').value,accept:el('consent').checked})
+  await request('/rest/v1/rpc/moto_service',{op:'profile',data:{city:el('locality').value,share:el('optPhone').checked,avatar:el('avatar').getAttribute('src'),yape:el('yape').value,plin:el('plin').value,first:el('first').value,last:el('last').value,phone:'+51'+el('mobile').value,accept:el('consent').checked}})
   await refresh();return 'Perfil guardado.'
  })}
  el('filter').oninput=queue
@@ -159,6 +169,12 @@ export function bindProfile(run,refresh){
 export async function renderAccount(driver){
  const user=checked(await auth.getUser()).user;uid=user.id
  const {contact:c,file:f,admin,staff,tester}=await call()
+ const prefs=await request('/rest/v1/rpc/moto_service',{op:'settings'})
+ el('profileEmail').value=user.email||'Sin correo'
+ el('locality').value=prefs.city||'Lima'
+ el('optPhone').checked=!!prefs.share
+ for(const k of ['yape','plin'])el(k).value=prefs[k]||''
+ portrait(prefs.avatar)
  dossier=f
  el('name').textContent=c?.given_name||'Completa tu perfil'
  el('personal').open=!c
@@ -190,4 +206,11 @@ export async function renderAccount(driver){
  el('review').hidden=!admin||native;el('mfa').hidden=!staff||admin||native
  if(admin&&!native){people=await review('list');queue()}
  return !!c&&tester
+}
+
+function portrait(src){
+ const img=el('avatar')
+ if(src)img.src=src
+ else img.removeAttribute('src')
+ img.hidden=el('removePhoto').hidden=!src
 }

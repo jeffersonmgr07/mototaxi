@@ -13,7 +13,7 @@ for role in passenger driver; do
  title=Pasajero
  if [ "$role" = driver ]; then title=Conductor; fi
  cat >build/AndroidManifest.xml <<MANIFEST
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pe.mototaxi.piloto.$role" android:versionCode="5" android:versionName="0.5.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pe.mototaxi.piloto.$role" android:versionCode="6" android:versionName="0.6.0">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>

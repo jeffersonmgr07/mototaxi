@@ -71,3 +71,35 @@ get('menu').click()
 get('drawerBody').lastElementChild.click()
 assert.equal(view,'driver')
 console.log('Mock planner: map adjustment, search, OAuth draft restoration, pilot request and menu OK')
+const {nearby}=await import(moduleURL)
+assert.deepEqual(nearby([{properties:{name:'Posta',street:'Jirón Grau',district:'Pachacámac'}}]),{name:'Posta',detail:'Jirón Grau · Pachacámac'})
+assert.equal(nearby([{properties:{street:'Avenida Manuel Valle'}}]).name,'Avenida Manuel Valle')
+assert.equal(nearby([]),undefined)
+for(const file of ['service','territory','piloto']){
+ const code=readFileSync('web/'+file+'.js','utf8')
+ for(const [,id] of code.matchAll(/(?:\$|el)\('([^']+)'\)/g))assert(ids.includes(id),id)
+}
+Element.prototype.setAttribute=function(k,v){this[k]=v}
+Element.prototype.getAttribute=function(k){return this[k]}
+Element.prototype.querySelectorAll=function(){return this.children.filter(b=>b['aria-pressed']==='true')}
+Element.prototype.remove=function(){this.removed=true}
+const {community}=await import('data:text/javascript;base64,'+readFileSync('web/service.js').toString('base64'))
+let payload,result
+const social=community(async(path,{op,data})=>{
+ if(op==='pending')return [{id:'ride',passenger:true,destination:'Mercado'}]
+ if(op==='contact')return {phone:'+51900000001',yape:'900000001'}
+ payload=data
+},fn=>{result=fn()})
+await social.contact({ride:'ride',passenger:true,status:'accepted'})
+assert.equal(get('peer').children[3].children[0].href,'tel:+51900000001')
+assert.equal(get('peer').children[3].children[1].href,'https://wa.me/51900000001')
+await social.contact({ride:'ride',status:'completed'})
+assert(get('peer').hidden)
+await social.pending()
+const form=get('ratings').children[0]
+const [,,stars,tags,note]=form.children
+stars.children[2].click();assert(!note.hidden);note.value='Test'
+stars.children[4].click();assert(note.hidden);tags.children[1].click()
+form.onsubmit({preventDefault(){}});await result
+assert.deepEqual(payload,{ride:'ride',stars:5,badges:['Vehículo limpio'],note:''})
+console.log('Place names, trip links and five-star feedback OK')

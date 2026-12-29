@@ -1,0 +1,69 @@
+export function territory(api,run){
+ const $=id=>document.getElementById(id), root=$('zones')
+ const rpc=(op,data={})=>api('/rest/v1/rpc/moto_territory',{op,data})
+ let map,areas,points=[],preview,handles,config
+ const colors={urbana:'green',comercial:'blue',rural:'#bf9800',alejada:'orange',pendiente:'red',difícil:'purple',cerrada:'#333'}
+ function fill(form,obj){
+  for(const [key,value] of Object.entries(obj))if(form.elements.namedItem(key))form.elements.namedItem(key).value=value??''
+ }
+ function draw(){
+  handles.clearLayers()
+  preview.setLatLngs(points)
+  points.forEach((pt,i)=>{
+   const m=L.marker(pt,{draggable:true,icon:L.divIcon({className:'corner',iconSize:[16,16]})}).addTo(handles)
+   m.on('dragend',()=>{points[i]=m.getLatLng();draw()})
+  })
+  $('polygon').value=points.length>=3?JSON.stringify(preview.toGeoJSON().geometry):''
+ }
+ function load(g){
+  if(g.type==='Feature')g=g.geometry
+  if(g.type!=='Polygon'||g.coordinates.length!==1||g.coordinates[0].length<4)throw Error('Usa un Polygon simple en GeoJSON.')
+  points=g.coordinates[0].slice(0,-1).map(([x,y])=>L.latLng(y,x));draw();map.fitBounds(preview.getBounds())
+ }
+ function render(result){
+  config=result;areas.clearLayers();fill($('price'),result.price)
+  $('pairs').replaceChildren()
+  for(const a of result.areas||[]){
+   const layer=L.geoJSON(a.geometry,{color:colors[a.kind],opacity:a.active?1:.4}).addTo(areas)
+   const tag=document.createElement('span');tag.textContent=a.code
+   layer.bindTooltip(tag).on('click',()=>{
+    fill($('area'),a);$('enabled').checked=a.active;$('attrs').value=JSON.stringify(a.attributes);load(a.geometry)
+   })
+  }
+  for(const c of result.pairs||[]){
+   const b=document.createElement('button');b.textContent=c.origin+' → '+c.destination
+   b.onclick=()=>fill($('pair'),c);$('pairs').append(b)
+  }
+ }
+ root.ontoggle=()=>{
+  if(!root.open)return
+  if(!map){
+   map=L.map('editor').setView([-12.17,-76.86],11)
+   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map)
+   areas=L.layerGroup().addTo(map);preview=L.polygon([],{interactive:false,color:'#111'}).addTo(map);handles=L.layerGroup().addTo(map)
+   map.on('click',e=>{points.push(e.latlng);draw()})
+  }
+  map.invalidateSize();run(async()=>render(await rpc('list')))
+ }
+ $('undo').onclick=()=>{points.pop();draw()}
+ $('blank').onclick=()=>{points=[];draw();$('area').reset()}
+ $('import').onclick=()=>{try{load(JSON.parse($('polygon').value))}catch{alert('Revisa el polígono GeoJSON.')}}
+ $('export').onclick=()=>{
+  if(!config)return
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({type:'FeatureCollection',features:(config.areas||[]).map(({geometry,...properties})=>({type:'Feature',geometry,properties}))})],{type:'application/geo+json'}))
+  a.download='zonas.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ }
+ for(const op of ['area','price','pair'])$(op).onsubmit=e=>{
+  e.preventDefault()
+  const data=Object.fromEntries(new FormData($(op)))
+  run(async()=>{
+   if(op==='area'){
+    data.active=$('enabled').checked
+    try{data.geometry=JSON.parse(data.geometry);data.attributes=JSON.parse(data.attributes)}catch{return 'Revisa GeoJSON y atributos.'}
+   }
+   render(await rpc(op,data));return 'Configuración guardada.'
+  })
+ }
+ return (a,b)=>rpc('quote',{x:a.lng,y:a.lat,lon:b.lng,lat:b.lat})
+}
