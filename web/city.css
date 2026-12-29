@@ -179,3 +179,4 @@ main #login #google{background:white;color:#1f1f1f;border:1px solid #747775;bord
 .accountView[data-screen=driver] #panel[data-enabled=true] #request{display:none}
 #board>small,#units article>b{display:block;margin:8px 0}
 #units article>b:nth-of-type(2){color:#365826}
+#review{scroll-margin-top:84px}#qr:not([hidden]){display:block;margin:12px auto;padding:8px;background:white;width:min(240px,90%)}

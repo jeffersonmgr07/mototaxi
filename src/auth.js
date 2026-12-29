@@ -160,9 +160,14 @@ export function bindProfile(run,refresh){
   el("qr").src=factor.totp.qr_code;el("qr").hidden=false;return "Escanea este QR privado y valida el código."
  })
  el('elevate').onclick=()=>run(async()=>{
+  if(!/^\d{6}$/.test(el('totp').value.trim()))return 'Ingresa los seis dígitos de tu autenticador.'
   const factor=pendingFactor?{id:pendingFactor}:checked(await auth.mfa.listFactors()).totp[0]
   if(!factor)return 'Configura primero el autenticador con el operador.'
-  checked(await auth.mfa.challengeAndVerify({factorId:factor.id,code:el('totp').value}));el('totp').value='';pendingFactor=null;el('qr').removeAttribute('src');el('qr').hidden=true;await refresh()
+  checked(await auth.mfa.challengeAndVerify({factorId:factor.id,code:el('totp').value.trim()}));el('totp').value='';pendingFactor=null;el('qr').removeAttribute('src');el('qr').hidden=true;await refresh()
+  if(!el('review').hidden){
+   el('review').scrollIntoView({block:'start'})
+   return 'Panel de operaciones habilitado.'
+  }
  })
  el('evidence').onsubmit=e=>{
   e.preventDefault();const op=e.submitter.value

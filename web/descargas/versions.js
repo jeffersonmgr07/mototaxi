@@ -5,7 +5,7 @@ function change(){
  for(const role of ['Pasajero','Conductor']){
   const a=document.getElementById(role)
   a.href=path+'download/'+tag+'/Mototaxi-'+role+'.apk'
-  a.textContent='Descargar APK '+choice.value+' ↓'
+  a.textContent='Descargar APK '+choice.value.replace('-ensayo',' · Ensayo')+' ↓'
   a.setAttribute('aria-label','Descargar '+role+' '+choice.value)
  }
  document.getElementById('checks').href=path+'tag/'+tag
@@ -16,12 +16,12 @@ change()
 if(typeof fetch==='function'){
  let selected=false
  choice.addEventListener('change',()=>{selected=true})
- fetch('https://api.github.com/repos/jeffersonmgr07/mototaxi/releases/tags/piloto-v0.9',{referrerPolicy:'no-referrer'})
+ fetch('https://api.github.com/repos/jeffersonmgr07/mototaxi/releases/tags/piloto-v0.9.1',{referrerPolicy:'no-referrer'})
   .then(r=>r.ok?r.json():null).then(release=>{
    if(!release||!['Mototaxi-Pasajero.apk','Mototaxi-Conductor.apk','SHA256SUMS.txt'].every(name=>release.assets?.some(a=>a.name===name&&a.size>0)))return
    const previous=choice.value
-   choice.prepend(new Option('0.9 · Solicitudes y GPS de viaje','0.9'))
-   choice.value=selected?previous:'0.9'
+   choice.prepend(new Option('0.9.1 · Firma permanente','0.9.1'))
+   choice.value=selected?previous:'0.9.1'
    change()
   }).catch(()=>{})
 }

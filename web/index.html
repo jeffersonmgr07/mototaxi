@@ -127,7 +127,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <details id="security"><summary>Seguridad y sesiones</summary>
 <button id="lock" hidden></button>
 <div id="keys" hidden><button id="addKey">Registrar llave de acceso</button><div id="keyList"></div></div>
-<div id="mfa" hidden><button id="enroll" class="alt">Vincular autenticador</button><img id="qr" hidden width="200" alt="QR temporal para autenticador"><label>Código del autenticador<input inputmode="numeric" id="totp" maxlength="6"></label><button id="elevate">Validar segundo factor</button></div>
+<div id="mfa" hidden><h3>Panel de operaciones</h3><p>La primera vez, vincula una aplicación de autenticación y escanea el QR. Si ya la vinculaste, escribe el código actual.</p><button id="enroll" class="alt">Vincular autenticador</button><img id="qr" hidden width="200" alt="QR temporal para autenticador"><label>Código del autenticador<input inputmode="numeric" autocomplete="one-time-code" id="totp" maxlength="6"></label><button id="elevate">Validar segundo factor</button></div>
 <button id="others" class="alt">Cerrar otras sesiones</button><button class="alt" id="global">Salir de todos los dispositivos</button></details>
 <details id="academy"><summary>Buenos conductores · Opcional</summary><div id="lessons"></div></details>
 <section id="onboard" hidden><h2>Registro de conductor</h2><p id="progress"></p>

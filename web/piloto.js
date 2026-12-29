@@ -145,7 +145,7 @@ function account(view){
  if(view==='personal'||view==='security')el(view).open=true
  window.scrollTo(0,0)
  if(token){
-  const target=view==='market'?'panel':view==='personal'?'personal':view==='driver'&&el('active').hidden&&el('panel').dataset.enabled==='true'?'checkOffers':view==='driver'&&!el('onboard').hidden?'onboard':view==='security'?'security':!el('active').hidden?'active':'name'
+  const target=view==='review'?'review':view==='market'?'panel':view==='personal'?'personal':view==='driver'&&el('active').hidden&&el('panel').dataset.enabled==='true'?'checkOffers':view==='driver'&&!el('onboard').hidden?'onboard':view==='security'?'security':!el('active').hidden?'active':'name'
   el(target).scrollIntoView({block:target==='personal'?'start':'center'})
  }
 }
