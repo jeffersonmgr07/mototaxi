@@ -52,3 +52,49 @@ window.driverDemo=()=>{m.reset();document.body.dataset.screen='driver';document.
   if i==2:t.evaluate("driverDemo()")
  assert not errors,errors
  b.close()
+with sync_playwright() as p:
+ b=p.chromium.launch(channel='chrome')
+ for role in ['driver','passenger']:
+  for signed in [False,True]:
+   t=b.new_page(viewport={'width':390,'height':844})
+   t.set_default_timeout(6000)
+   errors=[];t.on('pageerror',lambda e:errors.append(str(e)))
+   t.add_init_script("window.Vault={role:()=>'%s'};window.signed=%s"%(role,str(signed).lower()))
+   t.route('https://**',lambda r:r.abort())
+   t.route('**/session.js',lambda r:r.fulfill(content_type='application/javascript',body="""
+export const native=true,checked=x=>x,callback='',options={},settings={},call=()=>{},bindProfile=()=>{},doLogin=()=>{}
+export const auth={initialize:async()=>({}),onAuthStateChange:()=>{},getSession:async()=>({session:window.signed?{access_token:'dummy',user:{id:'dummy'}}:null})}
+export async function renderAccount(){document.getElementById('consent').checked=true;return true}
+window.fetch=async(url,opts)=>{
+ const op=JSON.parse(opts.body||'{}').op
+ const result=op==='state'?{application:'approved',available:1000,held:0,promo:1000}:['tracking','pending','requests','bonuses'].includes(op)?[]:{}
+ return new Response(JSON.stringify(result))
+}
+"""))
+   t.goto('http://127.0.0.1:%d/piloto.html?role=%s'%(srv.server_port,'passenger' if role=='driver' else 'driver'))
+   t.wait_for_function("document.getElementById('loading').hidden && !document.getElementById('google').disabled")
+   assert not errors, errors
+   assert not t.locator('#tabs').is_visible()
+   if not signed:
+    assert t.locator('#login').is_visible() and not t.locator('#goMap').is_visible()
+    t.evaluate("document.getElementById('goMap').click()")
+    assert not t.locator('#city').is_visible()
+   else:
+    t.locator('#menu').click()
+    items=t.locator('#drawerBody').inner_text()
+    assert 'Modo conductor' not in items
+    assert ('Mis ingresos' in items)==(role=='driver')
+    t.locator('#drawerBody button').first.click()
+    t.locator('#goMap').click()
+    assert t.locator('#home').is_visible()==(role=='passenger')
+    if role=='driver':
+     t.locator('#checkOffers').click()
+     t.get_by_text('Esperando nuevas solicitudes…').wait_for()
+     t.locator('#checkOffers').click()
+     t.get_by_text('No se aceptan servicios').wait_for()
+     t.locator('#topUp').click()
+     t.locator('#driverSheet input').wait_for()
+   assert not errors,errors
+   print('OK',role,signed)
+   t.close()
+ b.close()

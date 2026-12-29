@@ -318,6 +318,7 @@ export function city({account,request,history,native,quote,plan}){
    if(!uid)return account('login')
    const alerts=list('Notificaciones')
    for(const id of ['verified','notice','progress','status']){
+    if(native&&id==='progress')continue
     if((id==='status'&&$('active').hidden)||(id==='progress'&&$('progress').textContent.startsWith('Nueva')))continue
     if($(id).textContent)row(alerts,'bell',$(id).textContent,'',()=>{$('list').close();account(id==='progress'?'driver':'trip')})
    }

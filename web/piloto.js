@@ -11,6 +11,7 @@ const url='https://efoymqtsceiouueiezxa.supabase.co', apikey='sb_publishable_P96
 const el=id=>document.getElementById(id)
 const fixed=native?window.Vault.role():''
 document.body.dataset.app=fixed
+document.body.dataset.screen='login'
 let syncCity=()=>{},userId=''
 let token='', trip=null, busy=false
 const money=n=>(n/100).toLocaleString('es-PE',{style:'currency',currency:'PEN'})
@@ -210,7 +211,7 @@ async function openAccount(){
   const pending=await api('/rest/v1/rpc/moto_market',{op:'mine',data:{}})
   if(pending.id){account('market');exchange.start();return}
  }
- if(!driving&&!el('personal').open&&el('active').hidden&&el('newPassword').hidden&&document.body.dataset.screen==='login')el('goMap').click()
+ if(!driving&&!el('personal').open&&el('active').hidden&&el('newPassword').hidden&&['personal','login'].includes(document.body.dataset.screen))el('goMap').click()
  if(el('personal').open||!el('active').hidden||driving||!el('newPassword').hidden)account(!el('newPassword').hidden?'security':el('personal').open?'personal':driving?'driver':'trip')
 }
 const act=task=>run(task)
