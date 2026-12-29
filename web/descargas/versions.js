@@ -16,12 +16,12 @@ change()
 if(typeof fetch==='function'){
  let selected=false
  choice.addEventListener('change',()=>{selected=true})
- fetch('https://api.github.com/repos/jeffersonmgr07/mototaxi/releases/tags/piloto-v0.9.2',{referrerPolicy:'no-referrer'})
+ fetch('https://api.github.com/repos/jeffersonmgr07/mototaxi/releases/tags/piloto-v0.9.3',{referrerPolicy:'no-referrer'})
   .then(r=>r.ok?r.json():null).then(release=>{
    if(!release||!['Mototaxi-Pasajero.apk','Mototaxi-Conductor.apk','SHA256SUMS.txt'].every(name=>release.assets?.some(a=>a.name===name&&a.size>0)))return
    const previous=choice.value
-   choice.prepend(new Option('0.9.2 · Firma permanente','0.9.2'))
-   choice.value=selected?previous:'0.9.2'
+   choice.prepend(new Option('0.9.3 · Firma permanente','0.9.3'))
+   choice.value=selected?previous:'0.9.3'
    change()
   }).catch(()=>{})
 }
