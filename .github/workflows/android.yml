@@ -22,9 +22,22 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Verificar ambas compilaciones sin publicar
+      - name: Compilar ensayo 0.9.1 con identificadores separados
         if: github.event_name == 'push'
         run: CHECK_ONLY=yes bash android/build.sh
+      - name: Publicar una sola edición de ensayo 0.9.1
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=piloto-v0.9.1-ensayo
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "MotoDriver 0.9.1 · Ensayo" --notes "Pasajero y conductor. Firma temporal e instalación separada. Evita instalar dos versiones del mismo rol para el retorno de Google. No uses documentos ni dinero reales. Desinstala el ensayo antes de pasar a la versión con firma permanente. Las direcciones locales no se transfieren."
+          fi
+          gh release view "$tag" --json assets --jq '.assets[] | [.name,.size,.url]'
+          mkdir -p verify
+          gh release download "$tag" --dir verify
+          (cd verify && sha256sum -c SHA256SUMS.txt)
       - name: Firmar con la clave permanente
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
@@ -36,4 +49,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create piloto-v0.9 out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "MotoDriver 0.9 · Android" --notes "Ensayo sin cobros. Firma persistente. Desinstala 0.8 antes de la primera instalación. GPS opcional del conductor hasta 30 min por activación."
+          gh release create piloto-v0.9.1 out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "MotoDriver 0.9.1 · Android" --notes "Ensayo sin cobros. Firma persistente. Desinstala el ensayo y 0.8 antes de la primera instalación. GPS opcional del conductor hasta 30 min por activación."
