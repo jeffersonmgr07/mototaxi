@@ -1,5 +1,6 @@
 name: Android pilot
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ['android/**', '.github/workflows/android.yml']
@@ -21,17 +22,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: PASS="$(openssl rand -hex 24)" bash android/build.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mototaxi-piloto
-          path: |
-            out/*.apk
-            out/SHA256SUMS.txt
-      - name: Publicar prueba v0.8 una sola vez
+      - name: Verificar ambas compilaciones sin publicar
+        if: github.event_name == 'push'
+        run: CHECK_ONLY=yes bash android/build.sh
+      - name: Firmar con la clave permanente
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: bash android/build.sh
+      - name: Publicar versión firmada
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view piloto-v0.8 >/dev/null 2>&1; then
-            gh release create piloto-v0.8 out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "MotoDriver 0.8 · Prueba Android" --notes "Android 8+ con WebView actualizado. Ofertas, grupos y GPS en primer plano. Usa solo documentos ficticios. GPS y Google requieren prueba en dispositivo. Sin viajes ni dinero reales. Firma temporal, puede requerir desinstalar antes de cambiar de versión."
-          fi
+          gh release create piloto-v0.9 out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "MotoDriver 0.9 · Android" --notes "Ensayo sin cobros. Firma persistente. Desinstala 0.8 antes de la primera instalación. GPS opcional del conductor hasta 30 min por activación."

@@ -33,7 +33,10 @@ async function api(path,body){
 }
 const social=community(api,run),dispatch=fleet(api,run)
 let watch=null
-const exchange=market(api,run,()=>update())
+const exchange=market(api,run,()=>update(),async ride=>{
+ const session=checked(await auth.getSession()).session
+ return !!session&&window.Vault.startGps(ride,session.access_token,apikey)
+})
 function reset(){
  exchange.reset()
  clearInterval(watch);social.clear();el('ratings').replaceChildren()

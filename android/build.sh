@@ -5,21 +5,33 @@ export PATH="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail
 echo "$sdk"; which apksigner d8 aapt
 mkdir -p out build/{res/drawable,java,dex}
 cp web/icon-192.png build/res/drawable/icon.png
-javac --release 8 -classpath "$sdk" -d build/java android/MainActivity.java
+javac --release 8 -classpath "$sdk" -d build/java android/MainActivity.java android/TripGps.java
 d8 --min-api 26 --lib "$sdk" --output build/dex build/java/pe/mototaxi/test/*.class
-# Ephemeral testing key, never distributed. Both APKs belong to one test build.
-keytool -genkeypair -alias pilot -keyalg RSA -keysize 3072 -validity 3650 -keystore "$RUNNER_TEMP/test.jks" -storepass "$PASS" -keypass "$PASS" -dname "CN=Mototaxi Pilot"
+umask 077
+store="$RUNNER_TEMP/motodriver.jks"
+trap 'rm -f "$store"' EXIT
+if [[ ${CHECK_ONLY:-} == yes ]]; then
+ PASS=$(openssl rand -hex 24)
+ export PASS
+ keytool -genkeypair -alias pilot -keyalg RSA -keysize 3072 -validity 10 -keystore "$store" -storepass:env PASS -keypass:env PASS -dname "CN=Build check"
+else
+ : "${ANDROID_KEYSTORE_BASE64:?Missing signing key}" "${PASS:?Missing password}"
+ printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$store"
+ unset ANDROID_KEYSTORE_BASE64
+fi
 for role in passenger driver; do
  title=Pasajero
  if [ "$role" = driver ]; then title=Conductor; fi
  cat >build/AndroidManifest.xml <<MANIFEST
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pe.mototaxi.piloto.$role" android:versionCode="8" android:versionName="0.8.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pe.mototaxi.piloto.$role" android:versionCode="9" android:versionName="0.9.0">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
  <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+ $(if [ "$role" = driver ]; then echo '<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>'; fi)
  <application android:label="MotoDriver $title · Prueba" android:icon="@drawable/icon" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+  $(if [ "$role" = driver ]; then echo '<service android:name="pe.mototaxi.test.TripGps" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="location"/>'; fi)
   <activity android:name="pe.mototaxi.test.MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
    <intent-filter>
@@ -36,7 +48,7 @@ MANIFEST
  (cd build/dex && zip -q ../raw.apk classes.dex)
  zipalign -f 4 build/raw.apk build/aligned.apk
  apk="out/Mototaxi-$title.apk"
- apksigner sign --ks "$RUNNER_TEMP/test.jks" --ks-pass env:PASS --out "$apk" build/aligned.apk
+ apksigner sign --ks "$store" --ks-key-alias pilot --ks-pass env:PASS --out "$apk" build/aligned.apk
  apksigner verify --verbose --print-certs "$apk"
  aapt dump badging "$apk" | grep "pe.mototaxi.piloto.$role"
 done

@@ -69,6 +69,18 @@ public final class MainActivity extends Activity {
    });
  }
  public class Vault {
+  @JavascriptInterface public void stopGps(){stopService(new Intent(MainActivity.this,TripGps.class));}
+  @JavascriptInterface public String currentGps(){return TripGps.active;}
+  @JavascriptInterface public boolean startGps(String ride,String jwt,String key){
+   if(!"driver".equals(role())||!ride.matches("[a-f0-9-]{36}")||checkSelfPermission("android.permission.ACCESS_FINE_LOCATION")!=0)return false;
+   if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
+    runOnUiThread(()->requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},38));return false;
+   }
+   try{
+    startForegroundService(new Intent(MainActivity.this,TripGps.class).putExtra("ride",ride).putExtra("jwt",jwt).putExtra("key",key));
+    return true;
+   }catch(RuntimeException e){return false;}
+  }
   private SecretKey key() throws Exception{
    KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
    if(ks.containsAlias("session"))return (SecretKey)ks.getKey("session",null);
@@ -146,7 +158,6 @@ public final class MainActivity extends Activity {
    @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){Uri u=req.getUrl();
     if(req.isForMainFrame()&&req.hasGesture()&&local(Uri.parse(view.getUrl()))&&(u.toString().matches("tel:[+]519[0-9]{8}")||u.toString().matches("https://wa[.]me/519[0-9]{8}"))){
      try{startActivity(new Intent("tel".equals(u.getScheme())?Intent.ACTION_DIAL:Intent.ACTION_VIEW,u));}catch(android.content.ActivityNotFoundException ignored){} return true;}
-    if(local(u)&&"/demo.html".equals(u.getPath())){view.removeJavascriptInterface("Vault");}
     if(local(u)&&"/piloto.html".equals(u.getPath())){view.addJavascriptInterface(vault,"Vault");view.loadUrl(home());return true;}
     return !local(u);}
    @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
@@ -167,5 +178,4 @@ public final class MainActivity extends Activity {
   setContentView(web);
 
  }
- @Override public void onBackPressed(){if(web.getUrl()!=null&&web.getUrl().contains("/demo.html")){web.addJavascriptInterface(vault,"Vault");web.loadUrl(home());}else super.onBackPressed();}
 }

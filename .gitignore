@@ -8,3 +8,4 @@ out/
 
 web/leaflet.js
 web/leaflet.css
+*.p12

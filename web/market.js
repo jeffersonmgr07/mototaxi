@@ -16,11 +16,25 @@ function selector(box,start,min,max){
  return ()=>value
 }
 const point=name=>name.match(/\((-?[\d.]+), (-?[\d.]+)\)$/)?.slice(1).map(Number)
-export function market(api,run,refresh){
+export function market(api,run,refresh,startNative){
  const rpc=(op,data={})=>api('/rest/v1/rpc/moto_market',{op,data})
  const board=$('board'),live=$('live'),feed=$('feed')
  let owner='',selected=new Set(),timer,watch=null,ride='',last=0,lastPoint,map,pins,signature='',previous='',loading=false,epoch=0
+ const service=window.Vault?.startGps&&window.Vault.role()==='driver'
+ const bg=$('backgroundGps')
+ bg.onclick=()=>run(async()=>{
+  const id=$('gps').dataset.ride
+  if(!id||!service)return
+  if(window.Vault.currentGps()){stop();return 'GPS detenido.'}
+  if(watch===null)return 'Primero activa Compartir GPS y autoriza la ubicación precisa.'
+  if(!confirm('¿Compartir tu ubicación aunque bloquees la pantalla? Se detendrá al finalizar el servicio o en 30 minutos. Puedes detenerlo desde la notificación.'))return
+  if(!await startNative(id))return 'Autoriza ubicación precisa y notificaciones. Después vuelve a pulsar el botón.'
+  navigator.geolocation.clearWatch(watch);watch=null
+  $('gpsNote').textContent='Comprueba la notificación de GPS activo.'
+ })
  function stop(){
+  if(service)window.Vault.stopGps()
+  bg.hidden=true
   if(watch!==null)navigator.geolocation.clearWatch(watch)
   watch=null;last=0;lastPoint=null
   if(ride)rpc('stop',{ride}).catch(()=>{})
@@ -54,6 +68,9 @@ export function market(api,run,refresh){
  }
  async function track(rows){
   const key=rows.map(t=>t.ride+t.status).sort().join()
+  const background=service&&window.Vault.currentGps()
+  if(background)ride=background
+  bg.hidden=true
   if(ride&&!rows.some(t=>t.ride===ride&&t.me))stop()
   live.hidden=!rows.length
   if(!rows.length){signature='';$('units').replaceChildren();if(pins)pins.clearLayers();return}
@@ -79,7 +96,12 @@ export function market(api,run,refresh){
    put(card,'b',t.plate+' · '+t.riders+' pas. · '+money(t.fare))
    put(card,'p',({accepted:'En camino al recojo',arrived:'En el recojo',started:'En viaje'})[t.status]+(t.pin?' · PIN '+t.pin:''))
    if(t.me){
-    $('gps').hidden=false;$('gps').dataset.ride=t.ride
+    bg.hidden=!service||(!background&&watch===null)
+    bg.textContent=background?'Detener GPS':'Mantener GPS con pantalla bloqueada'
+    $('gps').hidden=!!background;
+    if(background)$('gpsNote').textContent='GPS en segundo plano · máximo 30 min'
+    else if(service&&watch===null)$('gpsNote').textContent='GPS inactivo'
+    $('gps').dataset.ride=t.ride
     $('gps').textContent=watch===null?'Compartir GPS':'Dejar de compartir'
    }
    if(t.fix){
