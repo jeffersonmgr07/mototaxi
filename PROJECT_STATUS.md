@@ -1,3 +1,7 @@
+# Piloto cerrado · 29 de diciembre de 2026
+
+Consulta [las pruebas de perfiles y recorridos](docs/PILOTO-06.md) y [las reglas actuales de flota y cobertura](docs/PILOTO-07.md). El informe anterior se conserva como historial. Los viajes, comisiones y cobros siguen en simulación. Falta validar la cobertura, probar dos cuentas en teléfonos físicos y completar la asignación grupal, negociación y seguimiento.
+
 # Informe de entrega · 28 de diciembre de 2026
 La versión 0.3 exigía SMS aun con el proveedor deshabilitado. La 0.4 permite crear una identidad por correo y registrar el celular después. Se mantuvieron main, Supabase Ohio y el piloto cerrado. Se corrigió el bloqueo anterior de altas por correo y una prueba que interpretaba una variable JWT vacía como JSON.
 
