@@ -1,3 +1,4 @@
+import {market} from './market.js'
 import {fleet} from './fleet.js'
 import {territory} from './territory.js'
 import {community} from './service.js'
@@ -20,6 +21,11 @@ async function api(path,body){
   if(data?.message==='Pruebas cerradas') throw Error('Cuenta registrada. Falta habilitarla para la prueba cerrada.')
   if(response.status===429) throw Error('Demasiados intentos. Espera antes de volver a probar.')
   if(['Punto fuera de cobertura','Vehículo sin permiso para esta zona','Vehículo sin capacidad o autorización','Falta verificar el vehículo','Capacidad excedida'].includes(data?.message))throw Error(data.message)
+  if(path.endsWith('moto_market')){
+   if(data?.code==='23505')throw Error('Ya hay una búsqueda o un viaje activo.')
+   if(data?.code==='P0001')throw Error(data.message)
+   throw Error('Comprueba el acceso al piloto y la habilitación de tu vehículo.')
+  }
   if(path.startsWith('/auth')) throw Error('No se pudo validar la solicitud. Revisa el número o el código.')
   throw Error('Acción no disponible. Actualiza el estado y revisa los datos.')
  }
@@ -27,7 +33,9 @@ async function api(path,body){
 }
 const social=community(api,run),dispatch=fleet(api,run)
 let watch=null
+const exchange=market(api,run,()=>update())
 function reset(){
+ exchange.reset()
  clearInterval(watch);social.clear();el('ratings').replaceChildren()
  el('avatar').removeAttribute('src');el('lessons').replaceChildren()
  token=''; trip=null
@@ -64,7 +72,7 @@ async function update(action='view',a='',b='',id=trip){
   }catch{social.clear()}
  },12000)
  el('panel').hidden=false
- el('active').hidden=!trip
+ el('active').hidden=!open
  el('status').textContent=labels[s.status]||''
  el('route').textContent=trip?(s.riders||1)+(s.riders>1?' pasajeros · ':' pasajero · ')+s.pickup+' → '+s.destination+' · '+money(s.fare):''
  el('pin').textContent=s.pin?'PIN '+s.pin:''
@@ -109,7 +117,7 @@ function account(view){
  if(view==='personal'||view==='security')el(view).open=true
  window.scrollTo(0,0)
  if(token){
-  const target=view==='personal'?'personal':view==='driver'&&!el('onboard').hidden?'onboard':view==='security'?'security':!el('active').hidden?'active':'name'
+  const target=view==='market'?'panel':view==='personal'?'personal':view==='driver'&&!el('onboard').hidden?'onboard':view==='security'?'security':!el('active').hidden?'active':'name'
   el(target).scrollIntoView({block:target==='personal'?'start':'center'})
  }
 }
@@ -118,9 +126,7 @@ try{
  history:async()=>(await api('/rest/v1/rpc/moto_my_trips',{})).map(t=>({...t,state:labels[t.status]})),
  plan:data=>dispatch('plan',data),
  request:(a,b,n)=>{
-  el('count').value=n
-  el('pickup').value=a;el('destination').value=b
-  account('trip');el('routeForm').requestSubmit()
+  account('trip');run(()=>exchange.plan(a,b,n))
  }})
 }catch{account('login');el('goMap').hidden=true}
 if(location.search.includes('error=')||location.hash.includes('error=')||driving)account(driving?'driver':'login')
@@ -147,7 +153,7 @@ async function openAccount(){
  el('panel').hidden=true
  userId=session.user.id
  const tester=await renderAccount(driving)
- if(tester)await update()
+ if(tester){await update();exchange.start()}
  syncCity(userId)
  if(el('personal').open||!el('active').hidden||driving||!el('newPassword').hidden)account(driving?'driver':'trip')
 }

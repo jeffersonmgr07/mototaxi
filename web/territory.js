@@ -2,6 +2,30 @@ export function territory(api,run){
  const $=id=>document.getElementById(id), root=$('zones')
  const rpc=(op,data={})=>api('/rest/v1/rpc/moto_territory',{op,data})
  let map,areas,points=[],preview,handles,config
+ const report=async(op='stats',data={})=>{
+  const payload=await api('/rest/v1/rpc/moto_market',{op,data})
+  fill($('rules'),payload.config)
+  const box=$('metrics');box.replaceChildren()
+  if(!payload.rows.length)box.textContent='Sin búsquedas registradas. Las tarifas se mantienen sin cambios.'
+  for(const r of payload.rows){
+   const card=document.createElement('article')
+   const title=document.createElement('b')
+   title.textContent=(r.origin_area||'Sin zona')+' → '+(r.end_area||'Sin zona')
+   const info=document.createElement('p')
+   info.textContent=r.searches+' búsquedas · '+r.assigned+' asignadas · '+r.finished+' servicios terminados'+(r.finished?' · Promedio S/ '+(r.paid/100).toFixed(2)+' · Diferencia frente a referencia S/ '+(r.difference/100).toFixed(2):'')
+   card.append(title,info);box.append(card)
+  }
+ }
+ $('analytics').ontoggle=()=>{if($('analytics').open)run(()=>report())}
+ $('rules').onsubmit=e=>{e.preventDefault();run(async()=>{await report('settings',Object.fromEntries(new FormData(e.target)));return 'Límites guardados.'})}
+ $('focusArea').onclick=()=>run(async()=>{
+  const name=$('sector').value
+  const res=await fetch('https://photon.komoot.io/api/?bbox=-77.35,-12.65,-76.45,-11.6&limit=1&q='+encodeURIComponent(name+', Lima, Perú'))
+  const pt=(await res.json()).features[0]?.geometry.coordinates
+  if(!pt)return 'No se encontró el sector. Ubícalo manualmente.'
+  map.setView([pt[1],pt[0]],name==='Lima'?11:14)
+  return 'Verifica la zona antes de dibujar.'
+ })
  const colors={urbana:'green',comercial:'blue',rural:'#bf9800',alejada:'orange',pendiente:'red',difícil:'purple',cerrada:'#333'}
  function fill(form,obj){
   for(const [key,value] of Object.entries(obj))if(form.elements.namedItem(key))form.elements.namedItem(key).value=value??''

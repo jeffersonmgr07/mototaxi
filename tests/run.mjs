@@ -17,5 +17,7 @@ try {
  await db.exec(fleet.slice(0,fleet.indexOf('create function moto.at_area'))+fleet.slice(fleet.indexOf('create function moto.fleet_guard')))
  console.log((await db.exec(readFileSync("tests/files.mock.sql","utf8"))).flatMap(r=>r.rows))
  console.log((await db.exec(readFileSync("tests/identity.sql","utf8"))).flatMap(r=>r.rows))
+ await db.exec(readFileSync("supabase/postgis/20261229120000_market.sql","utf8"))
+ console.log((await db.exec(readFileSync("tests/market.sql","utf8"))).flatMap(r=>r.rows))
  console.log((await db.exec(readFileSync('tests/pilot.sql','utf8'))).flatMap(r=>r.rows))
 } catch(e){console.error(e.message,e.where,e.position);process.exitCode=1} finally {await db.close()}

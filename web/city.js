@@ -44,8 +44,8 @@ export function city({account,request,history,native,quote,plan}){
  function capacity(){
   $('riders').textContent=riders
   const total=Math.ceil(riders/3)
-  $('capacity').textContent=riders>3?'Mínimo '+total+' mototaxis · S/ '+(total*(price||300)/100).toFixed(2)+' estimado. La reserva grupal aún no está habilitada.':coverage||'Hasta 3 por mototaxi, según autorización.'
-  $('order').hidden=riders>3||coverage==='Puntos fuera de cobertura.'
+  $('capacity').textContent=riders>3?'Mínimo '+total+' mototaxis · S/ '+(total*(price||300)/100).toFixed(2)+' estimado. · Sujeto a las plazas y ofertas.':coverage||'Hasta 3 por mototaxi, según autorización.'
+  $('order').hidden=coverage==='Puntos fuera de cobertura.'
  }
  $('less').onclick=()=>{riders=Math.max(1,riders-1);capacity()}
  $('more').onclick=()=>{riders=Math.min(99,riders+1);capacity()}
@@ -159,7 +159,7 @@ export function city({account,request,history,native,quote,plan}){
    }
    const distance=map.distance(point(pickup),point(dest))
    $('info').textContent=distance<10?'Elige dos puntos distintos.':(distance/1000).toFixed(1)+' km en línea recta · Arrastra los marcadores para ajustar.'
-   $('order').textContent=!uid?'Iniciar sesión para solicitar':$('panel').hidden?'Ver acceso al piloto':!$('active').hidden?'Ver viaje en curso':'Solicitar por S/ 3,00'
+   $('order').textContent=!uid?'Iniciar sesión para solicitar':$('panel').hidden?'Ver acceso al piloto':!$('active').hidden?'Ver viaje en curso':'Elegir mi oferta'
   }
   if(redraw)draw()
  }
@@ -233,7 +233,7 @@ export function city({account,request,history,native,quote,plan}){
  $('order').onclick=()=>{
   if(map.distance(point(pickup),point(dest))<10)return tell('Elige dos puntos distintos.')
   if(!uid||$('panel').hidden||!$('active').hidden)return account('trip')
-  if(riders<=3)request(encode(pickup),encode(dest),riders)
+  request(encode(pickup),encode(dest),riders)
  }
  function list(title){
   $('listTitle').textContent=title;$('items').replaceChildren()
@@ -296,13 +296,13 @@ export function city({account,request,history,native,quote,plan}){
   if(!native)add('bike','Descargar para Android',()=>{
    const target=list('Descargar para Android')
    const release=document.createElement('a')
-   release.href='https://github.com/jeffersonmgr07/mototaxi/releases'
+   release.href='/descargas/'
    release.textContent='Ver versiones y descargar APK'
    const warning=document.createElement('p')
-   warning.textContent='Prueba cerrada. Elige Pasajero o Conductor en la sección Assets de la última versión disponible.'
+   warning.textContent='Prueba cerrada. Elige tu versión de Android o entra desde la web.'
    target.append(warning,release)
   })
-  if(uid&&!$('active').hidden)add('bike','Estado del viaje',()=>account('trip'))
+  if(uid)add('bike','Solicitudes y seguimiento',()=>account('market'))
   if(!native||window.Vault.role()==='driver'){const drive=add('bike','Modo conductor',()=>account('driver'));drive.id='drive';drive.className=''}
   d.showModal()
  }

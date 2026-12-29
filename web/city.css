@@ -146,3 +146,12 @@ dialog::backdrop{background:#06160f70}
 .riderBar output{font-weight:700;font-size:18px}
 #fleet textarea,#fleet select{width:100%;border:1px solid var(--line);display:block;min-height:50px;border-radius:10px}
 #fleet input[type=checkbox]{width:auto}
+#tripMap,.miniMap{height:240px;border-radius:18px;isolation:isolate;background:#edf2e7}
+.miniMap{height:150px;margin:10px 0}
+#panel article,#metrics article,#board label{background:#f5f6f1;border-radius:16px;padding:15px;margin:12px 0}
+#panel article p{margin:6px 0}
+#board label input{width:auto;accent-color:var(--green);margin-right:12px}
+#board label small,#contactInfo a{display:block;padding:10px 0}
+#proposal output,#feed output{flex:1;text-align:center;font-size:21px}
+#contactDialog{width:min(96%,400px)}
+#marketError{color:#8d3328}

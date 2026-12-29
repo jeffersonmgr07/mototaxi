@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import vm from 'node:vm'
+const dom={release:{},Pasajero:{setAttribute(){}},Conductor:{setAttribute(){}},checks:{}}
+vm.runInNewContext(readFileSync('web/descargas/versions.js','utf8'),{document:{getElementById:id=>dom[id]}})
+for(const v of ['0.8','0.7','0.6']){
+ dom.release.value=v;dom.release.onchange()
+ for(const role of ['Conductor','Pasajero'])assert(dom[role].href.endsWith('/piloto-v'+v+'/Mototaxi-'+role+'.apk'))
+ assert(dom.checks.href.endsWith('piloto-v'+v))
+}
+const html=readFileSync('web/index.html','utf8')
+for(const path of ['market','territory','fleet']){
+ for(const [,id] of readFileSync('web/'+path+'.js','utf8').matchAll(/\$\('([^']+)'\)/g))assert(html.includes('id="'+id+'"'),id)
+}
+console.log('Download center and DOM bindings OK')

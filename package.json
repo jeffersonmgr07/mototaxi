@@ -2,7 +2,7 @@
   "name": "mototaxi",
   "private": true,
   "scripts": {
-    "test": "npm run build && node --check web/piloto.js && node tests/run.mjs && node --check web/steps.js && node tests/city.mjs",
+    "test": "npm run build && node --check web/piloto.js && node tests/run.mjs && node --check web/steps.js && node tests/city.mjs && node --check web/market.js && node tests/downloads.mjs",
     "build": "esbuild src/auth.js --bundle --format=esm --target=es2020 --minify --outfile=web/session.js && cp node_modules/leaflet/dist/leaflet.js node_modules/leaflet/dist/leaflet.css web/"
   },
   "dependencies": {

@@ -105,7 +105,7 @@ assert.deepEqual(payload,{ride:'ride',stars:5,badges:['Vehículo limpio'],note:'
 console.log('Place names, trip links and five-star feedback OK')
 for(let i=2;i<=12;i++){
  get('more').click()
- assert.equal(get('order').hidden,i>3)
+ assert.equal(get('order').hidden,false)
  if(i>3)assert(get('capacity').textContent.includes('Mínimo '+Math.ceil(i/3)+' mototaxis'))
 }
 get('less').click()
