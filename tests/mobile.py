@@ -125,10 +125,15 @@ window.fetch=async(url,opts)=>{
     assert 'Modo conductor' not in items
     assert ('Mis ingresos' in items)==(role=='driver')
     t.locator('#drawerBody button').first.click()
+    assert t.locator('#goMap').evaluate('b=>b.offsetWidth===b.offsetHeight')
+    assert t.locator('#wallet').is_visible()==(role=='driver')
+    assert not t.locator('#refresh').is_visible()
     t.locator('#goMap').click()
     assert t.locator('#home').is_visible()==(role=='passenger')
     if role=='driver':
+     assert t.locator('#checkOffers svg').get_attribute('stroke')=='#a7ef67'
      t.locator('#checkOffers').click()
+     assert t.locator('#checkOffers svg').get_attribute('stroke')=='#ff766e'
      t.get_by_text('Esperando nuevas solicitudes…').wait_for()
      t.locator('#checkOffers').click()
      t.get_by_text('No se aceptan servicios').wait_for()

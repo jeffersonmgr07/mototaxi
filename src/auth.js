@@ -157,7 +157,7 @@ export function bindProfile(run,refresh){
   const region=choices.find(c=>c.iso===el('country').value)
   if(!region?.valid.test(el('mobile').value)||region.dial.length+el('mobile').value.length>15)return 'Revisa el celular y el país seleccionado.'
   await request('/rest/v1/rpc/moto_market',{op:'profile',data:{country:region.iso,gender:el('wallet').hidden?undefined:el('gender').value,city:el('locality').value,share:el('optPhone').checked,avatar:el('avatar').getAttribute('src'),yape:el('yape').value,plin:el('plin').value,first:el('first').value,last:el('last').value,phone:'+'+region.dial+el('mobile').value,accept:el('consent').checked}})
-  await refresh();return 'Perfil guardado.'
+  await refresh()
  })}
  el('filter').oninput=queue
  let pendingFactor

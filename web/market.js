@@ -436,6 +436,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
  }
  const drafts=new Map(),dismissed=new Set()
  let subscribed=false,feedKey='',maps=[]
+ availability(false)
  async function inbox(force=true){
   const stamp=epoch
   if(!subscribed)return
@@ -464,7 +465,10 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   feed.classList.toggle('incoming',incoming)
   if(!incoming)put(feed,'p','Esperando nuevas solicitudes…')
   for(const f of visible){
-   if(incoming&&!pending(f))continue
+   if(incoming&&!pending(f)){
+    if(f.declined)window.Vault?.alertTrip?.('decline:'+f.declined,'Oferta rechazada','El pasajero rechazó tu oferta de '+money(f.rejected_price))
+    continue
+   }
    if(!seen.has(ticket(f))&&pending(f)&&!f.mine){
     seen.add(ticket(f));drafts.delete(f.id)
     window.Vault?.alertTrip?.('request:'+ticket(f),'Nueva solicitud · '+money(f.offer),(f.from_label||'Recojo')+' → '+(f.to_label||'Llegada')+' · '+metrics(f))

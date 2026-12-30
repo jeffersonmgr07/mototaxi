@@ -24,7 +24,7 @@ public final class DispatchAlerts extends Service implements LocationListener {
  private final ScheduledExecutorService jobs=Executors.newSingleThreadScheduledExecutor();
  public IBinder onBind(Intent i){return null;}
  private static PendingIntent open(Context c){
-  return PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
+  return PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class).putExtra("dispatch",true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
  }
  static synchronized void alert(Context c,String id,String title,String body){
   if(sent.contains(id)||id.length()>120)return;
@@ -32,11 +32,13 @@ public final class DispatchAlerts extends Service implements LocationListener {
   if(!nm.areNotificationsEnabled())return;
   NotificationChannel ch=new NotificationChannel("rides94","Solicitudes y viajes",NotificationManager.IMPORTANCE_HIGH);
   ch.enableVibration(true);
+  ch.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_EVENT).build());
   nm.createNotificationChannel(ch);
   Notification n=new Notification.Builder(c,"rides94").setSmallIcon(android.R.drawable.ic_dialog_info)
    .setContentTitle(title).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body))
    .setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_EVENT)
-   .setContentIntent(open(c)).setAutoCancel(true).setTimeoutAfter(60000).build();
+   .addAction(android.R.drawable.ic_menu_view,id.startsWith("request:")?"Ver solicitud":"Abrir Moto Driver",open(c))
+   .setContentIntent(open(c)).setAutoCancel(true).setTimeoutAfter(id.startsWith("bid:")?15000:60000).build();
   try{nm.notify(id,94,n);sent.add(id);if(sent.size()>300)sent.remove(sent.iterator().next());}catch(SecurityException ignored){}
  }
  public int onStartCommand(Intent i,int flags,int startId){
@@ -57,7 +59,7 @@ public final class DispatchAlerts extends Service implements LocationListener {
     for(String provider:new String[]{"gps","network"})if(manager.isProviderEnabled(provider))manager.requestLocationUpdates(provider,15000,0,this);
    }
    running=true;
-   jobs.scheduleWithFixedDelay(this::check,1,6,TimeUnit.SECONDS);
+   jobs.scheduleWithFixedDelay(this::check,1,4,TimeUnit.SECONDS);
   }catch(RuntimeException e){stopSelf();}
   return START_NOT_STICKY;
  }
@@ -89,6 +91,7 @@ public final class DispatchAlerts extends Service implements LocationListener {
     active=true;
     if(!r.isNull("last_message"))alert(this,"chat:"+r.getString("last_message"),"Mensaje de tu viaje","Toca para ver el mensaje");
     String status=r.getString("status");
+    if(driver&&"arrived".equals(status)&&!r.isNull("on_way"))alert(this,"way:"+r.getString("ride"),"Tu pasajero ya está saliendo","Recibió tu aviso de llegada");
     String msg=driver?"Servicio confirmado":("arrived".equals(status)?"Tu conductor llegó al recojo":"started".equals(status)?"Viaje iniciado":"Tu conductor está en camino");
     alert(this,"ride:"+r.getString("ride")+":"+status,msg,"Unidad "+r.optString("plate"));
    }
@@ -101,12 +104,14 @@ public final class DispatchAlerts extends Service implements LocationListener {
      JSONObject r=rows.getJSONObject(j);
      if(!r.isNull("mine"))continue;
      if(!r.isNull("declined"))alert(this,"decline:"+r.getString("declined"),"Oferta rechazada","Tu oferta de "+price(r.getInt("rejected_price"))+" fue rechazada. Puedes enviar otra.");
-     alert(this,"request:"+r.getString("id"),"Nueva solicitud · "+price(r.getInt("offer")),
+     if(!r.isNull("declined")||!r.isNull("bid_end"))continue;
+     alert(this,"request:"+r.getString("id")+":"+r.getInt("offer"),"Nueva solicitud · "+price(r.getInt("offer")),
        r.optString("from_label","Recojo")+" → "+r.optString("to_label","Destino")+"\nAl recojo ≈ "+leg(r.getDouble("pickup_km"))+"\nViaje ≈ "+leg(r.getDouble("trip_km")));
     }
    }else{
     JSONObject s=new JSONObject(rpc("options",new JSONObject()));
     if(!s.has("id")||java.time.Instant.parse(s.getString("expires")).isBefore(java.time.Instant.now())){stopSelf();return;}
+    if(s.optInt("passes")>0)alert(this,"pass:"+s.getString("id")+":"+s.optInt("offer")+":"+s.getInt("passes"),"Un conductor rechazó tu oferta","Seguimos buscando conductores");
     JSONArray bids=s.getJSONArray("bids");
     for(int j=0;!stopped&&j<bids.length();j++){
      JSONObject b=bids.getJSONObject(j);

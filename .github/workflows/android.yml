@@ -22,17 +22,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Compilar ensayo 0.9.5 con identificadores separados
+      - name: Compilar ensayo 0.9.6 con identificadores separados
         if: github.event_name == 'push'
         run: CHECK_ONLY=yes bash android/build.sh
-      - name: Publicar una sola edición de ensayo 0.9.5
+      - name: Publicar una sola edición de ensayo 0.9.6
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=piloto-v0.9.5-ensayo
+          tag=piloto-v0.9.6-ensayo
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "MotoDriver 0.9.5 · Ensayo" --notes "Pasajero y conductor. Firma temporal e instalación separada. Evita instalar dos versiones del mismo rol para el retorno de Google. No uses documentos ni dinero reales. Desinstala el ensayo antes de pasar a la versión con firma permanente. Las direcciones locales no se transfieren."
+            gh release create "$tag" out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "MotoDriver 0.9.6 · Ensayo" --notes "Pasajero y conductor. Firma temporal e instalación separada. Evita instalar dos versiones del mismo rol para el retorno de Google. No uses documentos ni dinero reales. Desinstala el ensayo antes de pasar a la versión con firma permanente. Las direcciones locales no se transfieren."
           fi
           gh release view "$tag" --json assets --jq '.assets[] | [.name,.size,.url]'
           mkdir -p verify
@@ -49,4 +49,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create piloto-v0.9.5 out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "MotoDriver 0.9.5 · Android" --notes "Ensayo sin cobros. Firma persistente. Desinstala el ensayo y 0.8 antes de la primera instalación. GPS opcional del conductor hasta 30 min por activación."
+          gh release create piloto-v0.9.6 out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "MotoDriver 0.9.6 · Android" --notes "Ensayo sin cobros. Firma persistente. Desinstala el ensayo y 0.8 antes de la primera instalación. GPS durante el servicio con permisos activos."

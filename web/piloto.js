@@ -207,6 +207,13 @@ function step(sent){
  el('send').textContent=sent?'Verificar código':'Recibir código por SMS'
 }
 el('change').onclick=()=>{step(false);el('msg').textContent=''}
+window.addEventListener('dispatchOpen',()=>{
+ if(!token||el('panel').hidden)return
+ for(const d of document.querySelectorAll('dialog[open]'))d.close()
+ if(!el('active').hidden)account('trip')
+ else if(fixed==='driver')account('driver')
+ else if(!el('board').hidden)account('market')
+})
 el('sectionMenu').onclick=()=>el('menu').click()
 const contactKey=()=> 'emergency:'+userId
 el('emergency').onsubmit=e=>{

@@ -34,8 +34,8 @@ public final class TripGps extends Service implements LocationListener {
    startForeground(27,n);
    manager=getSystemService(LocationManager.class);
    manager.requestLocationUpdates(LocationManager.GPS_PROVIDER,5000,0,this);
-   active=ride;
-   main.postDelayed(()->stopSelf(),1800000);
+   active=ride;last=SystemClock.elapsedRealtime();
+
    main.postDelayed(new Runnable(){public void run(){
     if(stopped)return;
     if(SystemClock.elapsedRealtime()-last>60000&&!sending)send(null);
@@ -61,11 +61,15 @@ public final class TripGps extends Service implements LocationListener {
     c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");
     c.setRequestProperty("apikey",key);c.setRequestProperty("Authorization","Bearer "+jwt);
     try(OutputStream out=c.getOutputStream()){out.write(payload);}
-    if(c.getResponseCode()!=200)throw new Exception();
+    int response=c.getResponseCode();
+    if(response>=500||response==429)throw new java.io.IOException();
+    if(response!=200)throw new Exception();
     if(l==null)try(java.util.Scanner s=new java.util.Scanner(c.getInputStream(),"UTF-8")){
      if(!s.useDelimiter("\\A").next().contains(ride))throw new Exception();
     }
     main.post(()->{sending=false;last=SystemClock.elapsedRealtime();});
+   }catch(java.io.IOException network){
+    main.post(()->{sending=false;if(SystemClock.elapsedRealtime()-last>180000)stopSelf();});
    }catch(Exception e){stopSelf();}
    finally{if(c!=null)c.disconnect();}
   });

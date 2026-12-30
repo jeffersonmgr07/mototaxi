@@ -31,6 +31,7 @@ public final class MainActivity extends Activity {
  private boolean local(Uri u){return "https".equals(u.getScheme()) && HOST.equals(u.getHost());}
  private boolean needsUnlock=true, prompting=false, loaded=false;
  private Uri redirect;
+ private boolean dispatchRequested;
  private ValueCallback<Uri[]> files;
  private final Vault vault=new Vault();
  private String home(){
@@ -43,8 +44,9 @@ public final class MainActivity extends Activity {
  private void display(){
   needsUnlock=false;web.onResume();web.setVisibility(View.VISIBLE);
   if(!loaded||redirect!=null){loaded=true;web.loadUrl(home());}
+  else if(dispatchRequested){dispatchRequested=false;web.evaluateJavascript("window.dispatchEvent(new Event('dispatchOpen'))",null);}
  }
- @Override protected void onNewIntent(Intent next){super.onNewIntent(next);redirect=next.getData();}
+ @Override protected void onNewIntent(Intent next){super.onNewIntent(next);redirect=next.getData();dispatchRequested=next.getBooleanExtra("dispatch",false);}
  @Override protected void onStop(){
   DispatchAlerts.visible=false;
   if(vault.locked()){needsUnlock=true;web.setVisibility(View.INVISIBLE);web.onPause();}
@@ -83,7 +85,7 @@ public final class MainActivity extends Activity {
   }
   @JavascriptInterface public boolean listening(){return DispatchAlerts.running;}
   @JavascriptInterface public void shareTrip(String text){
-   if(text!=null&&text.length()<500)runOnUiThread(()->startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Compartir mi viaje")));
+   if(text!=null&&text.length()<1000)runOnUiThread(()->startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Compartir mi viaje")));
   }
   @JavascriptInterface public void alertTrip(String id,String title,String body){
    DispatchAlerts.alert(MainActivity.this,id,title,body);
@@ -185,7 +187,7 @@ public final class MainActivity extends Activity {
    }
   });
   WebSettings s=web.getSettings();
-  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.9.5 (app.motodriver.lat)");
+  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.9.6 (app.motodriver.lat)");
   s.setJavaScriptEnabled(true);
   s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false);
@@ -193,7 +195,7 @@ public final class MainActivity extends Activity {
   s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   web.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){Uri u=req.getUrl();
-    if(req.isForMainFrame()&&req.hasGesture()&&local(Uri.parse(view.getUrl()))&&(u.toString().matches("tel:[+]519[0-9]{8}")||u.toString().matches("https://wa[.]me/519[0-9]{8}")||u.toString().matches("https://www[.]google[.]com/maps/dir/[?]api=1&destination=-?[0-9.]+,-?[0-9.]+"))){
+    if(req.isForMainFrame()&&req.hasGesture()&&local(Uri.parse(view.getUrl()))&&(u.toString().matches("tel:[+][1-9][0-9]{6,14}")||u.toString().matches("https://wa[.]me/[1-9][0-9]{6,14}")||u.toString().matches("https://www[.]google[.]com/maps/dir/[?]api=1&destination=-?[0-9.]+,-?[0-9.]+"))){
      try{startActivity(new Intent("tel".equals(u.getScheme())?Intent.ACTION_DIAL:Intent.ACTION_VIEW,u));}catch(android.content.ActivityNotFoundException ignored){} return true;}
     if(local(u)&&"/piloto.html".equals(u.getPath())){view.addJavascriptInterface(vault,"Vault");view.loadUrl(home());return true;}
     return !local(u);}
