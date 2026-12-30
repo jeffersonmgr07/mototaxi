@@ -1,4 +1,5 @@
 // Checkout Pro Peru. Both callbacks require independent validation against Mercado Pago.
+const minimum=()=>Date.now()>=Date.parse('2026-12-30T05:00:00Z')&&Date.now()<Date.parse('2026-12-31T05:00:00Z')?200:1000
 const env=(s:string)=>Deno.env.get(s)||''
 const refOK=(s:string)=>/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(s)
 const appId='3179654895939475'
@@ -44,7 +45,7 @@ Deno.serve(async(req:Request)=>{
   const ref=p.external_reference
   if(!refOK(ref)||expected&&expected!==ref)return false
   const cents=Math.round(Number(p.total_amount)*100)
-  if(!Number.isInteger(cents)||cents<1000||cents>50000||cents/100!==Number(p.total_amount)||cents/100!==Number(p.total_paid_amount))return false
+  if(!Number.isInteger(cents)||cents<200||cents>50000||cents/100!==Number(p.total_amount)||cents/100!==Number(p.total_paid_amount))return false
   const owner=await mp('/users/me')
   if(!owner.id||String(owner.id)!==String(p.user_id))return false
   return ledger('moto_credit_live',{ref,paid:cents,payment_id:id})
@@ -66,7 +67,7 @@ Deno.serve(async(req:Request)=>{
   if(!id)return reply({},401)
   const {ref,cents,confirm}=await req.json()
   if(!ready)return reply({enabled:false})
-  if(ref?!refOK(ref):(!Number.isInteger(cents)||cents<1000||cents>50000||confirm!==true))return reply({},400)
+  if(ref?!refOK(ref):(!Number.isInteger(cents)||cents<minimum()||cents>50000||confirm!==true))return reply({},400)
   const rpc=await fetch(base+'/rest/v1/rpc/moto_market',{method:'POST',headers:auth,body:JSON.stringify(ref?{op:'live_status',data:{ref}}:{op:'live_order',data:{cents}})})
   if(!rpc.ok)return reply({restricted:true})
   const order=await rpc.json()
