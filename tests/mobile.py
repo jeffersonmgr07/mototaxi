@@ -34,12 +34,13 @@ async function api(path,{op,data}){
  if(op==='tracking')return rides
  if(op==='requests')return [{id:'z',people:1,offer:300,maximum:450,lat:-12.23,lon:-76.86,endlat:-12.24,endlon:-76.85,from_label:'Jirón Grau',to_label:'Plaza de Armas',expires,suggested:300}]
 }
-const m=market(api,fn=>fn(),async()=>{})
+// Reproduce piloto.update() switching out of the negotiation after assignment.
+const m=market(api,fn=>fn(),async()=>{if(rides.length){document.body.dataset.screen='trip';document.body.classList.add('inRide')}})
 m.start()
 await m.plan(a,z,1)
 window.expireOffer=()=>{search.bids[0].expires=new Date(0).toISOString()}
 window.newOffer=()=>{search.bids[0].expires=expires;m.start()}
-window.driverDemo=()=>{m.reset();document.body.dataset.screen='driver';document.getElementById('driver').open=true;document.getElementById('checkOffers').click()}
+window.driverDemo=()=>{m.reset();document.body.classList.remove('inRide');document.body.dataset.screen='driver';document.getElementById('driver').open=true;document.getElementById('checkOffers').click()}
 """,content_type="application/javascript"))
  t.goto('http://127.0.0.1:%d/'%srv.server_port)
  for i,sel in enumerate(['#proposal','#board','#live','#feed']):
@@ -98,6 +99,8 @@ export const auth={initialize:async()=>({}),onAuthStateChange:()=>{},getSession:
 export async function renderAccount(){document.getElementById('consent').checked=true;return true}
 window.fetch=async(url,opts)=>{
  const op=JSON.parse(opts.body||'{}').op
+ if(op==='pending'&&window.Vault.role()==='passenger'&&!window.rated)return Response.json([{id:'sample',destination:'Plaza de Armas',passenger:true}])
+ if(op==='rate')window.rated=true
  const result=op==='state'?{application:'approved',available:1000,held:0,promo:1000}:['tracking','pending','requests','bonuses'].includes(op)?[]:{}
  return new Response(JSON.stringify(result))
 }
@@ -111,6 +114,12 @@ window.fetch=async(url,opts)=>{
     t.evaluate("document.getElementById('goMap').click()")
     assert not t.locator('#city').is_visible()
    else:
+    if role=='passenger':
+     t.locator('.reviewSheet .stars button').last.click()
+     t.get_by_text('Excelente',exact=True).wait_for()
+     t.locator('.reviewSheet .primary').click()
+     t.locator('#home').wait_for()
+     assert t.evaluate('window.rated') and not t.locator('.reviewSheet').is_visible()
     t.locator('#menu').click()
     items=t.locator('#drawerBody').inner_text()
     assert 'Modo conductor' not in items
