@@ -1,3 +1,4 @@
+import {ask} from './city.js'
 export function territory(api,run){
  const $=id=>document.getElementById(id), root=$('zones')
  const rpc=(op,data={})=>api('/rest/v1/rpc/moto_territory',{op,data})
@@ -101,7 +102,7 @@ export function territory(api,run){
  }
  $('undo').onclick=()=>{points.pop();draw()}
  $('blank').onclick=()=>{points=[];draw();$('area').reset()}
- $('import').onclick=()=>{try{load(JSON.parse($('polygon').value))}catch{alert('Revisa el polígono GeoJSON.')}}
+ $('import').onclick=()=>{try{load(JSON.parse($('polygon').value))}catch{ask('Revisa el polígono GeoJSON.')}}
  $('export').onclick=()=>{
   if(!config)return
   const a=document.createElement('a')

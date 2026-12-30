@@ -52,6 +52,22 @@ export function city({account,request,history,native,quote,plan}){
  let preview=null,driverPoint=null
  $('map').addEventListener('preview',e=>{preview=e.detail;draw()})
  let uid='',pickup=plaza,dest=null,mode='home',editing='to',saved=[],recent=[],timer,search,geo=0
+ let customPickup=false,gpsWatch=null,current=null,generation=0
+ function follow(){
+  const ticket=++generation
+  if(gpsWatch!==null)navigator.geolocation.clearWatch(gpsWatch)
+  gpsWatch=null
+  if(!uid||driver||document.hidden||!navigator.geolocation?.watchPosition)return
+  gpsWatch=navigator.geolocation.watchPosition(({coords:c,timestamp})=>{
+   if(ticket!==generation||Date.now()-timestamp>60000||c.accuracy>150)return
+   current={lat:c.latitude,lng:c.longitude,name:'Mi ubicación',timestamp}
+   if(!customPickup&&!preview&&mode==='home'&&!document.body.classList.contains('accountView')){
+    pickup={...current};draw()
+   }
+  },()=>{if(ticket===generation&&!customPickup)tell('Sin GPS reciente. Confirma tu recojo en el mapa.')},{enableHighAccuracy:true,maximumAge:10000,timeout:15000})
+ }
+ document.addEventListener?.('visibilitychange',follow)
+ globalThis.addEventListener?.('pageshow',follow)
  let riders=1,coverage='',price=0
  function capacity(){
   $('riders').textContent=riders
@@ -125,7 +141,7 @@ export function city({account,request,history,native,quote,plan}){
  function set(key,p){
   geo++
   resolve(p)
-  if(key==='from')pickup=p
+  if(key==='from'){pickup=p;customPickup=p.name!=='Mi ubicación'}
   else {dest=p;remember(p)}
   show(dest?'plan':'home')
  }
@@ -253,7 +269,7 @@ export function city({account,request,history,native,quote,plan}){
    await Promise.all([resolve(a),resolve(b)])
    if(a!==pickup||b!==dest)return
    for(const p of [a,b])if(unnamed(p)){
-    const ref=prompt(p===a?'Indica una calle o referencia para el recojo':'Indica una calle o referencia para la llegada')?.trim()
+    const ref=(await ask(p===a?'Indica una calle o referencia para el recojo':'Indica una calle o referencia para la llegada',{input:''}))?.trim()
     if(!ref||ref.length<3)return tell('Escribe una referencia para ubicar el punto.')
     p.name=ref.slice(0,60);p.detail=''
    }
@@ -281,8 +297,8 @@ export function city({account,request,history,native,quote,plan}){
   }
   function persist(){if(uid&&!write('saved:'+uid,saved))return box.textContent='Sin espacio para guardar.';show(mode,false);addresses()}
   for(const p of [pickup,dest].filter(Boolean)){
-   if(!saved.some(r=>coords(r)===coords(p)))row(box,'plus',p===pickup?'Guardar recojo':'Guardar destino',label(p),()=>{
-    const name=prompt('Nombre de la dirección',p.name)?.trim()
+   if(!saved.some(r=>coords(r)===coords(p)))row(box,'plus',p===pickup?'Guardar recojo':'Guardar destino',label(p),async()=>{
+    const name=(await ask('Nombre de la dirección',{input:p.name}))?.trim()
     if(name){saved.unshift({...p,name:name.slice(0,48),detail:label(p)});persist()}
    })
   }
@@ -336,19 +352,19 @@ export function city({account,request,history,native,quote,plan}){
   if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()
  })
  $('map').addEventListener('finished',()=>{
-  dest=preview=null;pickup=plaza;riders=1;editing='to';capacity()
+  geo++;customPickup=false;dest=preview=null;pickup=current&&Date.now()-current.timestamp<60000?{...current}:plaza;riders=1;editing='to';capacity()
   sessionStorage.removeItem('city-draft')
   $('goMap').onclick()
  })
  $('goMap').onclick=()=>{
   if(document.body.classList.contains('signedOut'))return
   if(driver)return account('driver')
-  preview=null;document.body.classList.remove('booking','driverHome')
+  preview=null;follow();document.body.classList.remove('booking','driverHome')
   sessionStorage.removeItem('returnToOrder');document.body.classList.remove('accountView');show(dest?'plan':'home')}
  show(dest?'plan':'home')
  return id=>{
   if(uid!==id){
-   uid=id;saved=uid?read('saved:'+uid,[]).filter(valid):[];recent=uid?read('recent:'+uid,[]).filter(valid):[]
+   uid=id;current=null;follow();saved=uid?read('saved:'+uid,[]).filter(valid):[];recent=uid?read('recent:'+uid,[]).filter(valid):[]
    if(uid&&dest)remember(dest)
    for(const p of recent.filter(unnamed)){p.name='Punto elegido';p.detail='Identificar en Mis direcciones'}
 
@@ -391,4 +407,27 @@ export async function searchLocal(q,anchor,signal){
  if(![...all.values()].some(p=>street(p.name)===base)&&plain(canonical)!==base&&!/^\d+$/.test(base))await find(base,local).catch(()=>{})
  if(!all.size)await find(/^\d+$/.test(base)?canonical:base,'-77.35,-12.65,-76.45,-11.6')
  return [...all.values()].sort((a,b)=>a.score-b.score).slice(0,8)
+}
+
+export function ask(text,{title='MotoDriver',yes='Continuar',input,choices,notice=false}={}){
+ return new Promise(resolve=>{
+  const d=document.createElement('dialog');d.className='mdPrompt'
+  const add=(tag,label='')=>{const el=document.createElement(tag);el.textContent=label;d.append(el);return el}
+  add('h2',title);add('p',text)
+  let select,field
+  if(choices){select=add('select');for(const label of choices)select.add(new Option(label,label))}
+  if(input!==undefined||choices){
+   field=add('textarea');field.maxLength=360;field.value=input||'';field.placeholder='Escribe aquí'
+   if(choices){select.onchange=()=>field.hidden=select.value!==choices.at(-1);select.onchange()}
+  }
+  let value=null
+  add('button',yes).onclick=()=>{
+   value=select&&field.hidden?select.value:field?field.value.trim():true
+   if(!value){field.focus();return}
+   d.close()
+  }
+  if(!notice){const b=add('button','Cancelar');b.className='alt';b.onclick=()=>d.close()}
+  d.onclose=()=>{d.remove();resolve(value)}
+  document.body.append(d);d.showModal()
+ })
 }

@@ -12,6 +12,9 @@ const el=id=>document.getElementById(id)
 const fixed=native?window.Vault.role():''
 document.body.dataset.app=fixed
 document.body.dataset.screen='login'
+let recovery=0
+window.addEventListener('offline',()=>{clearTimeout(recovery);el('msg').textContent='Sin conexión'})
+window.addEventListener('online',()=>{el('msg').textContent='Reconectando…'})
 let syncCity=()=>{},userId=''
 let token='', trip=null, busy=false
 const money=n=>(n/100).toLocaleString('es-PE',{style:'currency',currency:'PEN'})
@@ -33,6 +36,10 @@ async function api(path,body){
   }
   if(path.startsWith('/auth')) throw Error('No se pudo validar la solicitud. Revisa el número o el código.')
   throw Error('Acción no disponible. Actualiza el estado y revisa los datos.')
+ }
+ if(el('msg').textContent==='Reconectando…'){
+  el('msg').textContent='Conexión restablecida'
+  recovery=setTimeout(()=>{if(el('msg').textContent==='Conexión restablecida')el('msg').textContent=''},2800)
  }
  return data
 }
@@ -67,7 +74,7 @@ function reset(){
 async function run(task){
  if(busy)return
  busy=true
- el('msg').textContent='Conectando…'
+ el('msg').textContent=navigator.onLine?'Procesando…':'Sin conexión'
  document.querySelectorAll('button:not(:disabled)').forEach(b=>{b.dataset.busy='1';b.disabled=true})
  try{el('msg').textContent=await task()||''}
  catch(e){el('msg').textContent=e.name==='Error'?e.message:'Sin respuesta. Comprueba el estado antes de repetir la operación.'}
@@ -77,7 +84,7 @@ const labels={requested:'Buscando conductor',accepted:'Viaje aceptado',arrived:'
 async function update(action='view',a='',b='',id=trip){
  const s=action==='request'?await dispatch('book',{pickup:a,destination:b,riders:Number(el('count').value)}):await dispatch('state',{action,trip:id,a,b})
  if(s.error)return s.error+'. Intentos restantes: '+s.remaining
- if(action==='apply')return update()
+ if(action==='apply'||action==='cancel'||action==='finish')return update('view','','',null)
  if(fixed&&s.ride&&!!s.passenger!==(fixed==='passenger')){
   s.ride=null;s.status='';s.pin='';s.pickup=s.destination=''
  }
@@ -107,7 +114,7 @@ async function update(action='view',a='',b='',id=trip){
  el('passcode').value=''
  const next={accepted:'arrive',arrived:'start',started:'finish'}
  document.querySelectorAll('[data-action]').forEach(btn=>{
-  btn.hidden=btn.dataset.action==='cancel'?(!open||s.status==='started'):s.passenger||btn.dataset.action!==next[s.status]
+  btn.hidden=btn.dataset.action==='cancel'?(!open||s.status==='started'||(s.passenger&&s.status!=='requested')):s.passenger||btn.dataset.action!==next[s.status]
  })
  el('request').hidden=el('driver').hidden=!!open
  el('panel').dataset.enabled=String(s.application==='approved')
@@ -121,7 +128,7 @@ async function update(action='view',a='',b='',id=trip){
  if(fixed==='driver'&&['driver','trip'].includes(document.body.dataset.screen))account(open?'trip':'driver')
  document.body.classList.toggle('inRide',!!open&&s.status!=='requested')
  if(open&&s.status!=='requested'&&document.body.dataset.screen!=='trip')account('trip')
- if(!open&&prior&&s.status==='completed'){el('live').hidden=true;backHome()}
+ if(!open&&prior&&['completed','cancelled'].includes(s.status)){el('live').hidden=true;backHome()}
  if(open)el('ratings').replaceChildren();else await social.pending().catch(()=>{el('ratings').textContent='Actualiza para ver calificaciones pendientes.'})
 }
 

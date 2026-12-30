@@ -368,3 +368,10 @@ body.signedOut :is(button#sectionMenu,button#goMap){display:none!important}
 #units .boarding{float:right;font-size:19px;color:#137442;font-variant-numeric:tabular-nums;margin:0}
 #units details summary,.groupNote{background:#edf5e6;color:#25442a;padding:14px;border-radius:16px;line-height:1.45;font-size:15px}
 #units details summary{cursor:pointer;font-weight:650;margin:10px 0}
+dialog.mdPrompt{box-sizing:border-box;margin:auto;width:min(92vw,410px);max-height:90dvh;border:0;border-radius:26px;padding:24px;color:#14271c;background:white}
+.mdPrompt::backdrop{background:#091c16ad}
+.mdPrompt :is(textarea,select,button){box-sizing:border-box;width:100%;margin:6px 0;min-height:48px;border-radius:16px;padding:12px}
+.mdPrompt p{line-height:1.45;color:#465448}
+body:not(.signedOut) #msg:not(:empty){position:fixed;inset:auto 12px max(10px,env(safe-area-inset-bottom));margin:auto;width:fit-content;max-width:90vw;padding:9px 16px;background:#172d21;color:white;border-radius:18px;pointer-events:none;z-index:5001}
+#contactInfo a{display:flex;gap:12px;align-items:center;color:#27462b}
+#contactInfo a svg{width:24px;height:24px}
