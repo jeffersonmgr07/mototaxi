@@ -130,7 +130,7 @@ public final class MainActivity extends Activity {
   @JavascriptInterface public boolean canLock(){return android.os.Build.VERSION.SDK_INT>=30 && getSystemService(BiometricManager.class).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG|BiometricManager.Authenticators.DEVICE_CREDENTIAL)==BiometricManager.BIOMETRIC_SUCCESS;}
   @JavascriptInterface public void toggle(){runOnUiThread(()->authenticate(true));}
   @JavascriptInterface public void checkout(String link){
-   if(!"driver".equals(role())||link==null||!link.matches("https://www[.]mercadopago[.]com[.]pe/checkout/v1/redirect[?]pref_id=[a-zA-Z0-9_-]+"))return;
+   if(!"driver".equals(role())||link==null||!link.matches("https://www[.]mercadopago[.]com[.]pe/checkout/v1/redirect[?]order_id=ORD(?!TST)[A-Z0-9]{20,50}"))return;
    runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(link)));}catch(android.content.ActivityNotFoundException ignored){}});
   }
   @JavascriptInterface public void browse(String link){
