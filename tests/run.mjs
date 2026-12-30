@@ -37,5 +37,6 @@ try {
  console.log((await db.exec(readFileSync("tests/market.sql","utf8"))).flatMap(r=>r.rows))
  console.log((await db.exec(readFileSync('tests/pilot.sql','utf8'))).flatMap(r=>r.rows))
  await db.exec(readFileSync('supabase/postgis/20261230030000_journey.sql','utf8'))
+ await db.exec(readFileSync("supabase/postgis/20261230130000_experience.sql","utf8"))
  console.log((await db.exec(readFileSync('tests/journey.sql','utf8'))).flatMap(r=>r.rows))
 } catch(e){console.error(e.message,e.where,e.position);process.exitCode=1} finally {await db.close()}

@@ -94,7 +94,7 @@ function sourcePicker(input,id,label){
  if(location.hostname!=='appassets.androidplatform.net')action('Tomar foto',()=>choose('image/jpeg,image/png',true))
  action('Elegir de la galería',()=>choose('image/jpeg,image/png',false))
  action('Elegir un archivo',()=>choose('image/jpeg,image/png,application/pdf',false))
- action('Cerrar',()=>sheet.close(),'plain')
+ action('×',()=>sheet.close(),'roundX');sheet.lastChild.setAttribute('aria-label','Cerrar');sheet.prepend(sheet.lastChild)
  const open=document.createElement('button')
  open.type='button';open.className='addPhoto';open.textContent='+ Agregar archivo'
  open.onclick=()=>sheet.showModal()

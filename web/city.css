@@ -336,3 +336,33 @@ body:has(#board.hasOffers:not([hidden])).booking,body.driverHome:has(#feed.incom
 [data-app=driver][data-screen=security] #security:before{content:'Seguridad y sesión';font-size:21px;font-weight:700}
 [data-app=driver][data-screen=academy] #academy:before{content:'Buenos conductores';font-size:21px;font-weight:700}
 .reviewSheet .chips button:not([aria-pressed=true]){background:#f4f4ef}
+
+/* Navigation and profile */
+.signedOut #sectionMenu,#request,#refresh,#others,#global,#lock,
+[data-screen=personal] #account>:not(#personal),
+[data-screen=security] #account>:not(#security,#newPassword,#review),
+[data-screen=personal] #notice{display:none!important}
+body.restoring:before,body.restoring:after{position:fixed;z-index:2147483646;inset:0;display:grid;place-items:center;content:"Conectando…";background:#f8faf5;color:#29432d;font:650 17px system-ui}
+body.restoring:after{content:"";margin:auto auto calc(50dvh + 28px);width:32px;height:32px;border:4px solid #dfead3;border-top-color:#466531;border-radius:100%;animation:connecting 850ms linear infinite}
+@keyframes connecting{to{transform:rotate(1turn)}}
+body :is(button.roundX,button.closeReview,button[data-i=close],button#clear,button#sectionMenu){
+ box-sizing:border-box!important;flex:0 0 42px!important;width:42px!important;min-width:42px!important;max-width:42px!important;height:42px!important;min-height:42px!important;max-height:42px!important;border-radius:50%!important;padding:0!important;line-height:1!important;margin:0!important;background:#f0f3ed!important;color:#19291e!important;font-size:26px!important;align-items:center;justify-content:center}
+body :is(button.roundX,button.closeReview,button[data-i=close],button#clear,button#sectionMenu):not([hidden]){display:inline-flex!important}
+body.signedOut :is(button#sectionMenu,button#goMap){display:none!important}
+.roundX svg,#sectionMenu svg{width:22px;height:22px}
+#contactDialog form[method=dialog],#driverSheet .between:has(:only-child){display:flex;justify-content:flex-end}
+#driverSheet .between{display:flex;justify-content:space-between;align-items:center}
+#driverSheet.fullPage{background:#f6f8f3;padding:18px}
+#driverSheet.fullPage article{background:white;border:1px solid #e4eadf;box-shadow:0 4px 12px #14332008;margin:14px 0;padding:18px;border-radius:20px}
+#driverSheet article b{margin:6px 0}
+.stopLine{font-size:15px;margin:8px 0 0;line-height:1.4;overflow-wrap:anywhere}
+.chip,#driverSheet small.chip,#wallet .chip{display:inline-block;border-radius:16px;padding:6px 11px;background:#e9f4dd;color:#385728;font-size:13px;line-height:1.35;font-weight:650;margin:6px 0}
+#profile select,.phoneRow input{width:100%;min-width:0;box-sizing:border-box;font:550 16px system-ui;background:#f4f6f0;border:0;padding:14px 8px;border-radius:13px;color:#19291e}
+.phoneRow{display:grid;grid-template-columns:44% 1fr;gap:8px;margin:6px 0}
+#mobile:not(:focus){-webkit-text-security:none}
+#checkOffers svg{vertical-align:middle;margin-right:9px}
+.who>img,.who>span{width:48px;height:48px;flex:none;object-fit:cover;border-radius:50%}
+.who>span svg{width:100%;height:100%;opacity:.8}
+.author{display:block;margin:10px 6px 2px;font-size:12px;color:#536451}
+.author.self{text-align:right}
+#units .boarding{float:right;font-size:19px;color:#137442;font-variant-numeric:tabular-nums;margin:0}

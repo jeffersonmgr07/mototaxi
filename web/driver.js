@@ -9,26 +9,34 @@ export function workspace(api,run,refresh,money,address,labels,uid){
   if(modal.open)return
   modal.replaceChildren()
   modal.classList.toggle('fullPage',view!=='topUp')
-  const close=put('button',view==='topUp'?'Cerrar':'☰   Menú');close.className='alt';close.onclick=()=>{modal.close();if(view!=='topUp')document.getElementById('menu').click()}
-  put('h2',({history:'Historial de servicios',earnings:'Mis ingresos',topUp:'Recargar saldo'})[view])
+  const bar=put('div','');bar.className='between'
+  if(view!=='topUp'){
+   const menu=put('button','',bar);menu.className='roundX';menu.setAttribute('aria-label','Menú')
+   menu.innerHTML=document.getElementById('menu').innerHTML
+   menu.onclick=()=>{modal.close();document.getElementById('menu').click()}
+  }
+  const close=put('button','×',bar);close.className='roundX';close.setAttribute('aria-label','Cerrar')
+  close.onclick=()=>{modal.close();if(view!=='topUp')document.getElementById('goMap').click()}
+  put('h2',({passengerHistory:'Historial de viajes',history:'Historial de servicios',earnings:'Mis ingresos',topUp:'Recargar saldo'})[view])
   const content=put('div','Cargando…')
   modal.showModal()
   const task=fn=>run(async()=>{
    try{await fn()}catch{content.textContent='No se pudo completar la operación. Vuelve a intentarlo.'}
   })
   task(async()=>{
-   if(view==='history'){
+   if(view==='history'||view==='passengerHistory'){
+    const passenger=view==='passengerHistory'
     let offset=0
     const more=put('button','Ver más')
     async function page(){
-     const rows=await rpc('history',{offset})
+     const rows=passenger?(await api('/rest/v1/rpc/moto_my_trips',{})).slice(offset,offset+30):await rpc('history',{offset})
      if(!offset)content.textContent=rows.length?'':'Todavía no tienes servicios.'
      for(const t of rows){
       const row=put('article','',content)
-      put('small',new Date(t.created_at).toLocaleString('es-PE',{timeZone:'America/Lima'}),row)
+      put('small',new Date(t.created_at).toLocaleString('es-PE',{timeZone:'America/Lima',dateStyle:'medium',timeStyle:'short'}),row).className='chip'
       put('b',(labels[t.status]||t.status)+' · '+money(t.fare),row)
-      if(t.status==='completed')put('small','Comisión '+money(t.fee)+' · Neto '+money(t.fare-t.fee),row)
-      put('div',address(t.pickup)+' → '+address(t.destination),row)
+      if(!passenger&&t.status==='completed')put('small','Comisión '+money(t.fee)+' · Neto '+money(t.fare-t.fee),row)
+      for(const [icon,stop] of [['●',t.pickup],['⚑',t.destination]])put('div',icon+'  '+address(stop),row).className='stopLine'
      }
      offset+=rows.length;more.hidden=rows.length<30
     }

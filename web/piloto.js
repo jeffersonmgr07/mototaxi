@@ -128,6 +128,7 @@ async function update(action='view',a='',b='',id=trip){
 let driving=false,waiting=false,again=0,phone=''
 function role(driver){
  if(fixed)driver=fixed==='driver'
+ el('wallet').hidden=!driver
  driving=driver
  if(!native)sessionStorage.setItem('mode',driver?'driver':'passenger')
  el('passenger').setAttribute('aria-pressed',String(!driver))
@@ -165,7 +166,7 @@ const driverPage=workspace(api,run,()=>update(),money,address,labels,()=>userId)
 function account(view){
  if(fixed==='driver'&&view==='market')view='driver'
  if(fixed==='passenger'&&['driver','academy','history','earnings'].includes(view))return
- if(view==='history'||view==='earnings'||view==='topUp')return driverPage(view)
+ if(view==='passengerHistory'||view==='history'||view==='earnings'||view==='topUp')return driverPage(view)
  if(view==='driver'&&token&&!el('active').hidden)view='trip'
  document.body.classList.toggle('driverHome',!!token&&view==='driver'&&!el('panel').hidden&&el('panel').dataset.enabled==='true')
  if(view!=='market')document.body.classList.remove('booking')
@@ -206,7 +207,35 @@ function step(sent){
  el('send').textContent=sent?'Verificar código':'Recibir código por SMS'
 }
 el('change').onclick=()=>{step(false);el('msg').textContent=''}
+el('sectionMenu').onclick=()=>el('menu').click()
+const contactKey=()=> 'emergency:'+userId
+el('emergency').onsubmit=e=>{
+ e.preventDefault()
+ const tel=el('emergencyPhone').value.replaceAll(' ','')
+ const number=/^9[0-9]{8}$/.test(tel)?'+51'+tel:tel
+ const msg=e.target.querySelector('output')
+ if(number&&!/^[+][1-9][0-9]{6,14}$/.test(number)){msg.textContent='Incluye el código de país.';return}
+ localStorage.setItem(contactKey(),number);msg.textContent=number?'Contacto guardado':'Contacto eliminado'
+}
+async function single(op){
+ if(!token)return false
+ const id=userId
+ const result=await api('/rest/v1/rpc/moto_market',{op,data:{}})
+ if(id!==userId)return false
+ if(result.allowed!==false)return true
+ for(const d of document.querySelectorAll('dialog[open]'))d.close()
+ reset();await auth.signOut({scope:'local'});account('login')
+ el('msg').textContent='Se inició sesión en otro dispositivo.'
+ return false
+}
+const verify=()=>{if(token&&!document.hidden)single('current').catch(()=>{})}
+setInterval(verify,15000)
+document.addEventListener('visibilitychange',verify)
 async function openAccount(){
+ document.body.classList.add('restoring')
+ try{await restoreAccount()}finally{document.body.classList.remove('restoring')}
+}
+async function restoreAccount(){
  const session=checked(await auth.getSession()).session
  el('loading').hidden=true
  if(!session){reset();syncCity('');return}
@@ -217,6 +246,9 @@ async function openAccount(){
  el('driver').open=driving
  el('panel').hidden=true
  userId=session.user.id
+ if(!await single('login'))return
+ el('emergencyPhone').value=localStorage.getItem(contactKey())||''
+ el('emergency').querySelector('output').textContent=''
  const tester=await renderAccount(driving)
  if(tester){await update()
   if(fixed==='driver'&&el('panel').dataset.enabled==='true'){
@@ -257,6 +289,7 @@ auth.onAuthStateChange((event,session)=>{
  if(event==='PASSWORD_RECOVERY'){el('newPassword').hidden=false;account('security')}
  if(session)token=session.access_token
 })
+document.body.classList.add('restoring')
 run(async()=>{
  try{
   const init=await auth.initialize();if(init.error)account('login');checked(init)
@@ -268,6 +301,7 @@ run(async()=>{
   }
   if(location.search.includes('error=')||location.hash.includes('error='))return 'Acceso cancelado. Vuelve a intentarlo.'
  }catch(e){account('login');throw e}finally{
+  document.body.classList.remove('restoring')
   el('loading').hidden=true
   if(el('account').hidden)el('login').hidden=false
  }

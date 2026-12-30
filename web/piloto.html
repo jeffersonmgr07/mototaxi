@@ -54,7 +54,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
    <div id="recent"></div>
   </div>
   <div id="plan" hidden>
-   <div class="between"><h2>Tu viaje</h2><button class="plain" id="clear">Cerrar</button></div>
+   <div class="between"><h2>Tu viaje</h2><button class="plain" id="clear" aria-label="Cerrar">×</button></div>
    <button class="row" id="from" data-i="dot"></button>
    <button class="row" id="to" data-i="pin"></button>
    <small id="info"></small><small id="estimate" aria-live="polite"></small>
@@ -79,7 +79,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
  <small>Al buscar, se envía el texto a Photon. Mapa de OpenStreetMap.</small>
 </dialog>
 <dialog id="list"><div class="between"><h2 id="listTitle"></h2><button class="plain" data-i="close" aria-label="Cerrar" id="closeList"></button></div><div id="items"></div></dialog>
-<header><button id="goMap" class="plain" data-i="back">Mapa</button><b>MotoDriver</b></header>
+<header><button id="sectionMenu" aria-label="Menú" data-i="menu" class="plain"></button><b>MotoDriver</b><button id="goMap" class="roundX" aria-label="Volver al mapa">×</button></header>
 <main><div role="status" id="msg"></div>
 <p id="loading">Restaurando sesión…</p><section id="login" hidden>
 
@@ -116,16 +116,17 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <label>Nombres<input id="first" required maxlength="48" autocomplete="given-name"></label>
 <label>Apellidos<input id="last" required maxlength="48" autocomplete="family-name"></label>
 <label>Correo electrónico<input readonly id="profileEmail"></label>
-<label>Ciudad<input id="locality" maxlength="48" required></label>
-<label>Celular de contacto · Perú +51<input id="mobile" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9" required></label>
+<input type="hidden" id="locality" value="Lima">
+<label>Celular de contacto</label><div class="phoneRow"><select id="country" aria-label="Código de país"></select><input id="mobile" type="tel" aria-label="Celular" autocomplete="tel-national" inputmode="numeric" pattern="[0-9]{4,14}" maxlength="14" required></div>
 <small id="verified">Tu celular no se usará para recuperar la cuenta.</small>
 <label><input type="checkbox" id="optPhone"> Compartir mi celular verificado para llamadas y WhatsApp desde la aceptación hasta iniciar el viaje.</label>
-<details id="wallet"><summary>Como conductor · Yape y Plin</summary><p>Opcional. Los números que indiques se mostrarán al pasajero desde la aceptación hasta finalizar o cancelar. Déjalos vacíos para ocultarlos.</p>
+<div id="wallet"><label>Género<select id="gender"><option value="N">Prefiero no decirlo</option><option value="F">Femenino</option><option value="M">Masculino</option></select></label>
+<b class="chip">Información para recibir mis ingresos</b><p>El pasajero verá estos números para pagarte durante el servicio. Deja en blanco los que no quieras compartir.</p>
 <label>Yape<input id="yape" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label>
-<label>Plin<input id="plin" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label></details>
+<label>Plin<input id="plin" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label></div>
 <p>Entorno de ensayo sin viajes ni cobros reales. Guardamos tus datos en Supabase para gestionar el perfil, contacto y acceso al servicio. Solo el equipo autorizado revisa expedientes. Usa datos de ensayo.</p>
 <label><input type="checkbox" id="consent" style="width:auto" required> Acepto estas condiciones de prueba y el uso descrito de mis datos.</label><button>Guardar perfil</button></form></details>
-<details id="security"><summary>Seguridad y sesiones</summary>
+<details id="security"><summary>Seguridad</summary><form id="emergency"><label>Contacto de emergencia<input type="tel" id="emergencyPhone" placeholder="+51 900 000 000" pattern="[+]?[0-9 ]{7,22}"></label><small>Se guarda en este dispositivo. Durante el viaje podrás llamar a este contacto o compartir tu viaje.</small><button>Guardar contacto</button><output></output></form>
 <button id="lock" hidden></button>
 <div id="keys" hidden><button id="addKey">Registrar llave de acceso</button><div id="keyList"></div></div>
 <div id="mfa" hidden><h3>Panel de operaciones</h3><p>La primera vez, vincula una aplicación de autenticación y escanea el QR. Si ya la vinculaste, escribe el código actual.</p><button id="enroll" class="alt">Vincular autenticador</button><img id="qr" hidden width="200" alt="QR temporal para autenticador"><label>Código del autenticador<input inputmode="numeric" autocomplete="one-time-code" id="totp" maxlength="6"></label><button id="elevate">Validar segundo factor</button></div>
@@ -212,7 +213,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 </details>
 <input id="filter" placeholder="Buscar por nombre, celular o estado"><div id="queue"></div></section>
 <p id="notice"></p>
-<dialog id="contactDialog"><form method="dialog"><button class="plain">Cerrar</button></form><div id="contactInfo"></div></dialog>
+<dialog id="contactDialog"><form method="dialog"><button class="roundX" aria-label="Cerrar">×</button></form><div id="contactInfo"></div></dialog>
 <div id="panel" hidden>
 <small id="marketError"></small>
 <div id="fareMap" hidden aria-label="Mapa del trayecto"></div>

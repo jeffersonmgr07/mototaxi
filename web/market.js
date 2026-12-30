@@ -49,7 +49,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
  bg.onclick=()=>run(async()=>{
   const id=$('gps').dataset.ride
   if(!id||!service)return
-  if(window.Vault.currentGps()){stop();return 'GPS detenido.'}
+  if(window.Vault.currentGps())return
   if(watch===null)return 'Primero activa Compartir GPS y autoriza la ubicación precisa.'
   if(!confirm('¿Compartir tu ubicación aunque bloquees la pantalla? Se detendrá al finalizar el servicio o en 30 minutos. Puedes detenerlo desde la notificación.'))return
   if(!await startNative(id))return 'Autoriza ubicación precisa y notificaciones. Después vuelve a pulsar el botón.'
@@ -73,12 +73,12 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
  }
  $('gps').onclick=()=>{
   const note=$('gpsNote')
-  if(watch!==null){stop();note.textContent='Ubicación desactivada';$('gps').textContent='Compartir GPS';return}
+  if(watch!==null)return
   if(!navigator.geolocation){note.textContent='GPS no disponible';return}
   ride=$('gps').dataset.ride
   const current=ride
   note.textContent='Solo durante el servicio y con la app visible.'
-  $('gps').textContent='Dejar de compartir'
+  $('gps').hidden=true
   watch=navigator.geolocation.watchPosition(async({coords:c,timestamp})=>{
    if(current!==ride||document.hidden||Date.now()-timestamp>20000)return
    const here=L.latLng(c.latitude,c.longitude)
@@ -112,7 +112,14 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
     note.textContent=''
     if(items.at(-1)?.id!==readIds.get(t.ride)||!list.children.length){
      list.replaceChildren()
-     for(const item of items)put(list,'p',item.body).className=item.mine?'mine':''
+     let lastAuthor
+     for(const item of items){
+      if(lastAuthor!==item.mine){
+       put(list,'small',item.mine?($('first').value||'Tú'):(detailCache.get(t.ride)?.p.name||t.name||(t.me?'Pasajero':'Conductor'))).className=item.mine?'author self':'author'
+       lastAuthor=item.mine
+      }
+      put(list,'p',item.body).className=item.mine?'mine':''
+     }
      list.scrollTop=list.scrollHeight
      readIds.set(t.ride,items.at(-1)?.id)
     }
@@ -125,7 +132,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   d.addEventListener('close',()=>{clearInterval(timer);chatVersion++;info.replaceChildren()},{once:true})
  }
  function moto(color=''){
-  const palette={roj:'#c93532',azul:'#2969c7',verd:'#547933',amarill:'#eaae15',negr:'#313438',blanc:'#e1e3e0',naranj:'#df6524',gris:'#818789',plat:'#acb4bf',morad:'#8146ac'}
+  const palette={roj:'#c93532',azul:'#2969c7',verd:'#547933',amarill:'#eaae15',negr:'#313438',blanc:'#e1e3e0',naranj:'#df6524',gris:'#818789',plat:'#acb4bf',fucsia:'#d33889',morad:'#8146ac'}
   const shade=Object.entries(palette).find(([k])=>color?.toLowerCase().includes(k))?.[1]||'#59743a'
   return '<svg viewBox="0 0 80 80" aria-hidden="true"><path stroke="#18211a" stroke-width="11" stroke-linecap="round" d="M18 56v8m44-8v8M40 60v11"/><rect x="9" y="10" width="62" height="52" rx="16" fill="'+shade+'" stroke="#fff" stroke-width="2"/><path fill="#ffe8bb" d="M9 19Q8 4 40 4T71 19Q40 13 9 19"/><path fill="#14201f" d="M15 39l3-17Q24 15 40 25Q56 15 62 22l3 17Q40 43 15 39"/><g fill="#fff1c7"><circle cx="21" cy="50" r="5"/><circle cx="59" cy="50" r="5"/></g><path d="M30 60q10-21 20 0" fill="'+shade+'" stroke="#ffe8bb" stroke-width="3"/></svg>'
  }
@@ -183,14 +190,15 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
      a.className='navigate';a.href='https://www.google.com/maps/dir/?api=1&destination='+target.join(',')
     }
     $('gps').dataset.ride=t.ride
-    if(service&&subscribed&&!background&&autoGps!==t.ride){
+    if(service&&!background&&autoGps!==t.ride){
      autoGps=t.ride
      if(await startNative(t.ride))ride=t.ride
     }
-    bg.hidden=!service||(!background&&watch===null)
-    bg.textContent=background?'Detener GPS':'Mantener GPS con pantalla bloqueada'
-    $('gps').hidden=!!background||ride===t.ride&&watch===null
-    $('gpsNote').textContent=background?'GPS activo · hasta 30 min':watch===null?'Esperando GPS…':'Compartiendo ubicación'
+    const tracking=service&&window.Vault.currentGps()
+    bg.hidden=!service||!!tracking||watch===null
+    bg.textContent='Mantener GPS con pantalla bloqueada'
+    $('gps').hidden=!!tracking||watch!==null
+    $('gpsNote').textContent=tracking?'GPS activo durante el viaje':watch===null?'Activa el GPS para compartir tu ubicación':'Compartiendo ubicación'
    }else{
     const head=put(card,'div','');head.className='vehicle'
     const data=put(head,'div','')
@@ -198,6 +206,16 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
     put(data,'strong',t.plate)
     put(head,'span','').innerHTML=moto(p.color)
     if(!pos&&!arrived)put(card,'small','Esperando ubicación del conductor')
+   }
+   if(arrived){
+    if(t.boarding){
+     const clock=put(card.querySelector('h2'),'span','');clock.className='chip boarding';clock.dataset.until=t.boarding
+     tick()
+    }
+    if(t.on_way){
+     put(card,'b',t.me?'Tu pasajero ya está saliendo':'Avisaste al conductor').className='chip'
+     if(t.me)window.Vault?.alertTrip?.('way:'+t.ride,'Tu pasajero ya está saliendo','Recibió tu aviso de llegada')
+    }else if(!t.me)button(card,'Ya voy',()=>run(async()=>{await rpc('on_way',{ride:t.ride});await poll()}))
    }
    const row=put(card,'div','');row.className='people'
    const person=put(row,'div','')
@@ -236,19 +254,17 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
      put(info,'h2','Seguridad del viaje')
      put(info,'b',(t.model||'Mototaxi')+' · '+t.plate)
      put(info,'p','Antes de subir, verifica la placa y el nombre del conductor. Comparte el viaje con alguien de confianza.')
+     const emergency=$('emergencyPhone').value.replaceAll(' ','')
+     if(/^[+][1-9][0-9]{6,14}$/.test(emergency))put(info,'a','Llamar a mi contacto de emergencia').href='tel:'+emergency
      if(window.Vault?.dialPolice)button(info,'Marcar 105',()=>window.Vault.dialPolice())
      else put(info,'a','Marcar 105').href='tel:105'
      d.dataset.key=key;d.showModal()
     }).className='alt'
     button(actions,'Compartir mi viaje',async e=>{
-     const text='Moto Driver · '+t.plate+' · '+address(t.pickup)+' → '+address(t.destination)
+     const text='Estoy viajando con Moto Driver en una mototaxi'+(p.color?' de color '+p.color:'')+', placa '+t.plate+'. Desde '+address(t.pickup)+' hasta '+address(t.destination)+'.'+(pos?' Ubicación de la unidad a las '+new Date(t.fix.seen).toLocaleTimeString('es-PE')+' https://maps.google.com/?q='+pos.join(','):'')
      if(window.Vault?.shareTrip)return window.Vault.shareTrip(text)
      try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);e.target.textContent='Viaje copiado'}}catch{}
     }).className='alt'
-    if(t.status!=='started')button(card,'Cancelar esta unidad',()=>run(async()=>{
-     if(!confirm('¿Cancelar únicamente la unidad '+t.plate+'?'))return
-     await api('/rest/v1/rpc/mototaxi',{action:'cancel',trip:t.ride});await refresh()
-    })).className='alt'
    }
   }
   itinerary(box,rows[0].pickup,rows[0].destination)
@@ -287,7 +303,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   for(const el of document.querySelectorAll('[data-until]')){
    const n=left(el.dataset.until)
    if(el.tagName==='PROGRESS')el.value=n
-   else el.textContent=n?Math.floor(n/60)+':'+String(n%60).padStart(2,'0'):'Venció'
+   else el.textContent=n?Math.floor(n/60)+':'+String(n%60).padStart(2,'0'):el.classList.contains('boarding')?'0:00':'Venció'
   }
  }
  let ticker
@@ -327,13 +343,14 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   if(automatic&&match&&!sheet.open&&!accepting&&!document.hidden&&document.body.dataset.screen==='market'&&document.body.classList.contains('accountView')){
    run(()=>confirmBids([match]));return
   }
-  const key=JSON.stringify([s.id,s.offer,s.expires,!!left(s.expires),available])
+  const key=JSON.stringify([s.id,s.offer,s.expires,s.passes,!!left(s.expires),available])
   if(!force&&key===rendered)return
   rendered=key;board.replaceChildren()
   board.classList.toggle('hasOffers',available.length>0)
   const heading=put(board,'div','');heading.className='clockline'
   put(heading,'h2',!left(s.expires)?'Búsqueda finalizada':available.length?'Elige tu mototaxi':'Buscando conductores')
   countdown(heading,s.expires,s.duration)
+  if(s.passes)put(board,'p',s.passes===1?'Un conductor rechazó tu oferta. Seguimos buscando.':s.passes+' conductores rechazaron tu oferta. Seguimos buscando.').className='chip'
   if(s.replacement_of)put(board,'p','El conductor canceló. Buscamos un reemplazo.')
   if(!available.length)itinerary(board,s.pickup,s.destination)
   selected=new Set(available.filter(b=>selected.has(b.id)).map(b=>b.id))
@@ -341,10 +358,11 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    const row=put(board,'article','');row.className='bidCard'
    const top=put(row,'div','');top.className='clockline'
    put(top,'strong',money(b.price));put(top,'b',b.minutes?'≈ '+b.minutes+' min':'Llegada por confirmar')
-   const tag=put(top,'span',b.price===s.offer?'Tu tarifa':'Contraoferta');tag.className='fareTag';top.insertBefore(tag,top.children[1])
+   const tag=put(top,'span',b.price===s.offer?'Tu tarifa':'Nueva oferta');tag.className='fareTag';top.insertBefore(tag,top.children[1])
    window.Vault?.alertTrip?.('bid:'+b.id,'Nueva oferta · '+money(b.price),'Revisa la propuesta en Moto Driver')
    const person=put(row,'div','');person.className='who'
-   put(person,'b',b.name.slice(0,1).toUpperCase())
+   if(b.avatar?.startsWith('data:image/jpeg;base64,'))put(person,'img','').src=b.avatar
+   else put(person,'span','').innerHTML=moto(['amarillo','rojo','verde','azul','morado','fucsia'][b.shade]||'verde')
    const info=put(person,'div','')
    put(info,'b',b.name+(b.stars?'  ★ '+Number(b.stars).toFixed(2):' · Sin calificaciones'))
    put(info,'small',b.model+' · '+b.capacity+' plazas · '+b.trips+(b.trips===1?' viaje':' viajes'))
@@ -407,7 +425,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
  }
  function availability(on){
   subscribed=on
-  $('checkOffers').textContent=on?'⏻  Desconectarme':'Conectarme'
+  $('checkOffers').innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="'+(on?'#ff766e':'#a7ef67')+'" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="'+(on?'M6 6l12 12':'M7 12l3 3 7-7')+'"/></svg>'+(on?'Desconectarme':'Conectarme')
   $('availability').textContent=on?'En línea · Se aceptan servicios':'No se aceptan servicios'
   $('availability').classList.toggle('online',on)
  }
@@ -439,27 +457,29 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   for(const m of maps)m.remove()
   maps=[]
   feed.replaceChildren()
-  const visible=rows.filter(f=>!dismissed.has(f.id)&&left(f.expires)>0)
-  const fresh=visible.filter(f=>!f.mine&&!seen.has(f.id))
-  for(const f of fresh){
-   seen.add(f.id)
-   window.Vault?.alertTrip?.('request:'+f.id,'Nueva solicitud · '+money(f.offer),(f.from_label||'Recojo')+' → '+(f.to_label||'Llegada')+' · '+metrics(f))
-  }
-  if(fresh.length)feed.classList.add('incoming')
-  if(!visible.some(f=>!f.mine))feed.classList.remove('incoming')
-  if(visible.length&&feed.classList.contains('incoming'))button(feed,'Volver a la lista',()=>{feed.classList.remove('incoming');for(const m of maps)m.invalidateSize()}).className='alt returnFeed'
-  if(!visible.length)put(feed,'p','Esperando nuevas solicitudes…')
+  const ticket=f=>f.id+':'+f.offer
+  const pending=f=>!!f.mine||(!f.declined&&!f.bid_end)
+  const visible=rows.filter(f=>!dismissed.has(ticket(f))&&left(f.expires)>0)
+  const incoming=visible.some(pending)
+  feed.classList.toggle('incoming',incoming)
+  if(!incoming)put(feed,'p','Esperando nuevas solicitudes…')
   for(const f of visible){
+   if(incoming&&!pending(f))continue
+   if(!seen.has(ticket(f))&&pending(f)&&!f.mine){
+    seen.add(ticket(f));drafts.delete(f.id)
+    window.Vault?.alertTrip?.('request:'+ticket(f),'Nueva solicitud · '+money(f.offer),(f.from_label||'Recojo')+' → '+(f.to_label||'Llegada')+' · '+metrics(f))
+   }
    const card=put(feed,'article','');card.className='bidCard'
    const title=put(card,'div','');title.className='clockline'
    put(title,'strong',money(f.offer))
    put(title,'span',f.people+(f.people===1?' pasajero':' pasajeros')+' · Por unidad').className='fareTag'
    countdown(title,f.expires,120)
    itinerary(card,f.from_label||f.origin_area||'Zona de recojo',f.to_label||f.end_area||'Zona de llegada')
+   if(!f.mine&&f.bid_end&&!f.declined)put(card,'small','El pasajero no tomó tu oferta a tiempo. Puedes enviar otra.')
    if(f.declined){
-    const msg='Se rechazó tu oferta de '+money(f.rejected_price)+'. Puedes enviar otra.'
+    const msg='El pasajero rechazó tu oferta de '+money(f.rejected_price)+'. Puedes enviar otra.'
     put(card,'small',msg)
-    if(!seen.has(f.declined)){seen.add(f.declined);feed.classList.add('incoming');window.Vault?.alertTrip?.('decline:'+f.declined,'Oferta rechazada',msg)}
+    if(!seen.has(f.declined)){seen.add(f.declined);window.Vault?.alertTrip?.('decline:'+f.declined,'Oferta rechazada',msg)}
    }
    const mini=put(card,'details','');put(mini,'summary','Ver mapa')
    const m=put(mini,'div','');m.className='miniMap'
@@ -468,10 +488,13 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    if(f.mine)put(card,'small','Tu oferta '+money(f.mine))
    if((drafts.get(f.id)-f.offer)%50)drafts.delete(f.id)
    const read=selector(card,Math.min(f.maximum,Math.max(f.offer,drafts.get(f.id)||f.mine||f.offer)),f.offer,f.maximum,v=>{drafts.set(f.id,v);send.textContent='Enviar oferta'},50)
-   const act=op=>()=>run(async()=>{if(!subscribed||!left(f.expires))return 'Solicitud vencida';await rpc(op,{id:f.id,price:read(),minutes:estimate(f)});await inbox()})
+   const act=op=>()=>run(async()=>{if(!subscribed||!left(f.expires))return 'Solicitud vencida';await rpc(op,{id:f.id,amount:f.offer,price:read(),minutes:estimate(f)});await inbox()})
    const send=button(card,f.mine?'Actualizar propuesta':'Enviar oferta',act('bid'))
    if(f.mine)button(card,'Retirar',act('withdraw')).className='alt'
-   else button(card,'Descartar',()=>{dismissed.add(f.id);card.remove();if(!feed.querySelector('article')){feed.classList.remove('incoming');feed.textContent='Esperando nuevas solicitudes…'}}).className='alt'
+   else button(card,'Rechazar',()=>run(async()=>{
+    await rpc('pass',{id:f.id,amount:f.offer})
+    dismissed.add(ticket(f));await inbox()
+   })).className='alt'
   }
  }
  function locationPrompt(){

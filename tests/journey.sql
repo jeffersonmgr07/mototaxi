@@ -43,9 +43,15 @@ begin
  assert b is not null;
  perform public.moto_market('decline',jsonb_build_object('id',s,'bid',b));
  assert public.moto_market('options')->'bids'='[]'::jsonb;
- perform public.moto_market('raise',jsonb_build_object('id',s,'price',350));
  perform set_config('request.jwt.claim.sub',d::text,true);
  assert public.moto_market('requests')->0->>'declined'=b::text;
+ perform public.moto_market('pass',jsonb_build_object('id',s,'amount',300));
+ assert public.moto_market('requests')='[]'::jsonb;
+ perform set_config('request.jwt.claim.sub',p::text,true);
+ assert public.moto_market('options')->>'passes'='1';
+ perform public.moto_market('raise',jsonb_build_object('id',s,'price',350));
+ perform set_config('request.jwt.claim.sub',d::text,true);
+ assert public.moto_market('requests')->0->>'declined' is null;
  perform public.moto_market('bid',jsonb_build_object('id',s,'price',350,'minutes',6));
  perform public.moto_market('offline');
  perform public.moto_market('bid',jsonb_build_object('id',s,'price',350,'minutes',4));
@@ -58,6 +64,8 @@ begin
  assert public.moto_market('send',jsonb_build_object('ride',r,'body','Hola'))->0->>'mine'='true';
  perform public.mototaxi('arrive',r);
  perform set_config('request.jwt.claim.sub',p::text,true);
+ perform public.moto_market('on_way',jsonb_build_object('ride',r));
+ assert public.moto_market('tracking')->0->>'on_way' is not null;
  assert public.moto_market('chat',jsonb_build_object('ride',r))->0->>'body'='Hola';
  assert public.moto_market('details',jsonb_build_object('ride',r))->>'name'='Demo';
  begin perform public.moto_market('depart',jsonb_build_object('ride',r));raise exception 'ACL';exception when insufficient_privilege then null;end;
@@ -65,6 +73,8 @@ begin
  perform public.moto_market('depart',jsonb_build_object('ride',r));
  perform public.mototaxi('finish',r);
  begin perform public.moto_market('chat',jsonb_build_object('ride',r));raise exception 'ACL';exception when insufficient_privilege then null;end;
+ perform public.moto_market('profile','{"first":"Demo","last":"Driver","phone":"+14155552671","country":"US","gender":"N","accept":true,"city":"Lima"}');
+ assert moto.service('settings','{}')->>'country'='US';
  reset role;
  insert into auth.sessions values(p,d,now()-interval '5 minutes'),(d,d,now());
  perform set_config('request.jwt.claims',jsonb_build_object('session_id',p)::text,true);
@@ -73,6 +83,12 @@ begin
  assert public.moto_market('driver_login')->>'allowed'='true';
  perform set_config('request.jwt.claims',jsonb_build_object('session_id',p)::text,true);
  assert public.moto_market('driver_login')->>'allowed'='false';
+ assert public.moto_market('login')->>'allowed'='true';
+ perform set_config('request.jwt.claims',jsonb_build_object('session_id',d)::text,true);
+ assert public.moto_market('login')->>'allowed'='true';
+ perform set_config('request.jwt.claims',jsonb_build_object('session_id',p)::text,true);
+ assert public.moto_market('login')->>'allowed'='false';
+ assert not moto.confirmed();
 end $$;
 select 'journey OK';
 rollback;

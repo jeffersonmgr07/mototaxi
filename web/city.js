@@ -298,24 +298,11 @@ export function city({account,request,history,native,quote,plan}){
   const add=(i,t,fn,s='')=>row(box,i,t,s,()=>{d.close();fn()})
   add('user',uid?'Mi perfil':'Iniciar sesión',()=>account('personal'),uid?$('name').textContent:'Ingresar o registrarme').classList.add('arrow')
   if(driver){
-   for(const [icon,text,view] of [['clock','Historial de servicios','history'],['save','Mis ingresos','earnings'],['bike','Programa de buenos conductores','academy'],['user','Seguridad y sesiones','security']])add(icon,text,()=>account(view))
+   for(const [icon,text,view] of [['clock','Historial de servicios','history'],['save','Mis ingresos','earnings'],['bike','Programa de buenos conductores','academy'],['user','Seguridad','security']])add(icon,text,()=>account(view))
    add('user','Cerrar sesión',()=>$('logout').click())
    d.showModal();return
   }
-  add('city','Ciudad',()=>$('clear').click())
-  add('clock','Historial de solicitudes',async()=>{
-   if(!uid)return account('login')
-   const target=list('Historial de solicitudes');target.textContent='Cargando…'
-   try{
-    const trips=await history()
-    if($('listTitle').textContent!=='Historial de solicitudes')return
-    target.textContent=trips.length?'':'Todavía no tienes solicitudes.'
-    for(const t of trips){
-     const item=document.createElement('p')
-     item.textContent=new Date(t.created_at).toLocaleDateString('es-PE')+' · '+t.state+' · S/ '+(t.fare/100).toFixed(2)+' · '+address(t.pickup)+' → '+address(t.destination);target.append(item)
-    }
-   }catch{target.textContent='No se pudo cargar el historial. Vuelve a intentarlo.'}
-  })
+  add('clock','Historial de viajes',()=>account(uid?'passengerHistory':'login'))
   for(const [i,t] of [['food','Envío de comida'],['box','Entregas']])add(i,t,()=>list(t).textContent='Servicio todavía no disponible en Pachacámac.','Próximamente')
   add('save','Mis direcciones',addresses)
   add('bell','Notificaciones',()=>{
@@ -335,12 +322,12 @@ export function city({account,request,history,native,quote,plan}){
    const target=list('Descargar para Android')
    const release=document.createElement('a')
    release.href='/descargas/'
-   release.textContent='Ver versiones y descargar APK'
+   release.textContent='Descargar APK'
    const warning=document.createElement('p')
-   warning.textContent='Prueba cerrada. Elige tu versión de Android o entra desde la web.'
+   warning.textContent='Prueba cerrada. Descarga para Android o entra desde la web.'
    target.append(warning,release)
   })
-  if(uid)add('bike','Solicitudes y seguimiento',()=>account('market'))
+  if(uid)add('user','Cerrar sesión',()=>$('logout').click())
   if(!native){const drive=add('bike','Modo conductor',()=>account('driver'));drive.id='drive';drive.className=''}
   d.showModal()
  }

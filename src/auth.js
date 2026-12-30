@@ -1,3 +1,4 @@
+import {countries} from '../web/countries.js'
 import {AuthClient} from '@supabase/auth-js'
 const url='https://efoymqtsceiouueiezxa.supabase.co', apikey='sb_publishable_P96cZewSRxDw_L03wEE13g_yp4Jy8AS'
 const el=id=>document.getElementById(id)
@@ -148,8 +149,14 @@ export function bindProfile(run,refresh){
   canvas.getContext('2d').drawImage(img,(img.width-size)/2,(img.height-size)/2,size,size,0,0,200,200)
   img.close();portrait(canvas.toDataURL('image/jpeg',.78))
  })
+ const regions=new Intl.DisplayNames(['es'],{type:'region'})
+ const choices=countries.map(([iso,dial,pattern])=>({iso,dial,name:regions.of(iso),valid:new RegExp('^('+pattern+')$')})).sort((a,b)=>a.name.localeCompare(b.name,'es'))
+ for(const c of choices)el('country').add(new Option(c.name+'  +'+c.dial,c.iso))
+ el('country').value='PE'
  el('profile').onsubmit=e=>{e.preventDefault();run(async()=>{
-  await request('/rest/v1/rpc/moto_service',{op:'profile',data:{city:el('locality').value,share:el('optPhone').checked,avatar:el('avatar').getAttribute('src'),yape:el('yape').value,plin:el('plin').value,first:el('first').value,last:el('last').value,phone:'+51'+el('mobile').value,accept:el('consent').checked}})
+  const region=choices.find(c=>c.iso===el('country').value)
+  if(!region?.valid.test(el('mobile').value)||region.dial.length+el('mobile').value.length>15)return 'Revisa el celular y el país seleccionado.'
+  await request('/rest/v1/rpc/moto_market',{op:'profile',data:{country:region.iso,gender:el('wallet').hidden?undefined:el('gender').value,city:el('locality').value,share:el('optPhone').checked,avatar:el('avatar').getAttribute('src'),yape:el('yape').value,plin:el('plin').value,first:el('first').value,last:el('last').value,phone:'+'+region.dial+el('mobile').value,accept:el('consent').checked}})
   await refresh();return 'Perfil guardado.'
  })}
  el('filter').oninput=queue
@@ -200,10 +207,13 @@ export async function renderAccount(driver){
  el('personal').open=!c
  el('first').value=c?.given_name||user.user_metadata?.given_name||''
  el('last').value=c?.surname||user.user_metadata?.family_name||''
- el('mobile').value=c?.phone.slice(-9)||''
+ const region=countries.find(([iso])=>iso===prefs.country)||countries.find(([,dial])=>c?.phone?.startsWith('+'+dial))||['PE','51']
+ el('country').value=region[0]
+ el('gender').value=prefs.gender||'N'
+ el('mobile').value=c?.phone?.slice(1+region[1].length)||''
  el('consent').checked=!!c
  el('verified').textContent=({verified:'Celular verificado',pending:'Verificación pendiente',changing:'Cambio pendiente de verificar',rejected:'Celular observado'})[c?.verification]||'Dato de contacto. Google no verifica este número.'
- el('notice').textContent=!c?'Completa el perfil para continuar.':!tester?'Confirma tu correo y guarda el perfil para solicitar viajes.':''
+ el('notice').textContent=!c?'':!tester?'Confirma tu correo y guarda el perfil para solicitar viajes.':''
  el('onboard').hidden=!c||!driver
  el('progress').textContent=(({pending_review:'En revisión',approved:'Aprobado',corrections_required:'Por corregir',rejected:'Rechazado',draft:'Borrador'})[f?.state]||'Nueva solicitud')+' '+(f?.reason||'')
  el('evidence').hidden=!!f&&!['draft','corrections_required'].includes(f.state)
