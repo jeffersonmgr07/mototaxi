@@ -8,7 +8,8 @@ export function workspace(api,run,refresh,money,address,labels,uid){
  function open(view){
   if(modal.open)return
   modal.replaceChildren()
-  const close=put('button','Cerrar');close.className='alt';close.onclick=()=>modal.close()
+  modal.classList.toggle('fullPage',view!=='topUp')
+  const close=put('button',view==='topUp'?'Cerrar':'☰   Menú');close.className='alt';close.onclick=()=>{modal.close();if(view!=='topUp')document.getElementById('menu').click()}
   put('h2',({history:'Historial de servicios',earnings:'Mis ingresos',topUp:'Recargar saldo'})[view])
   const content=put('div','Cargando…')
   modal.showModal()
@@ -26,6 +27,7 @@ export function workspace(api,run,refresh,money,address,labels,uid){
       const row=put('article','',content)
       put('small',new Date(t.created_at).toLocaleString('es-PE',{timeZone:'America/Lima'}),row)
       put('b',(labels[t.status]||t.status)+' · '+money(t.fare),row)
+      if(t.status==='completed')put('small','Comisión '+money(t.fee)+' · Neto '+money(t.fare-t.fee),row)
       put('div',address(t.pickup)+' → '+address(t.destination),row)
      }
      offset+=rows.length;more.hidden=rows.length<30
@@ -41,16 +43,18 @@ export function workspace(api,run,refresh,money,address,labels,uid){
     return
    }
    const rules=await rpc('bonuses'),key='mp-test:'+uid()
-   content.textContent='Mercado Pago · Solo pruebas, sin dinero real.'
+   content.textContent='Ingresa el monto que deseas recargar'
+   put('small','(El monto mínimo es de S/ 10.00)',content)
+   for(const rule of rules)put('p','Recarga desde '+money(rule.minimum)+' y recibe '+rule.percent+' % más',content).className='fareTag'
    const amount=put('input','');amount.type='number';amount.min=10;amount.max=500;amount.step='0.01';amount.value=10;amount.required=true;amount.setAttribute('aria-label','Monto en soles')
    const hint=put('p','')
    const cents=()=>Math.round(amount.valueAsNumber*100)
    amount.oninput=()=>{
     const n=cents(),rule=rules.find(r=>r.minimum<=n)
-    hint.textContent=amount.validity.valid?'Recibes '+money(n+Math.floor(n*(rule?.percent||0)/100)):'Ingresa entre S/ 10 y S/ 500.'
+    hint.textContent=amount.validity.valid?rule?'Recibes '+money(n+Math.floor(n*(rule?.percent||0)/100)):'' : 'Ingresa entre S/ 10 y S/ 500.'
    }
    amount.oninput()
-   const pay=put('button','Continuar a Mercado Pago')
+   const pay=put('button','Continuar')
    const check=put('button','Verificar recarga');check.hidden=!localStorage.getItem(key)
    const note=put('p','');note.role='status'
    pay.onclick=()=>task(async()=>{
@@ -72,5 +76,32 @@ export function workspace(api,run,refresh,money,address,labels,uid){
   })
  }
  document.getElementById('topUp').onclick=()=>open('topUp')
+ let prompted=''
+ async function welcome(){
+  if(prompted===uid()||modal.open||!(await rpc('welcome')).pending)return
+  prompted=uid()
+  const d=put('dialog','',document.body);d.className='mdDialog gift'
+  put('div','🎁',d).className='present'
+  put('h2','¡Tienes S/ 10.00 de bono de bienvenida!',d)
+  const claim=put('button','Reclamar bono',d),cancel=put('button','Cancelar',d)
+  cancel.className='alt';cancel.onclick=()=>d.close()
+  d.onclose=()=>d.remove()
+  claim.onclick=async()=>{
+   claim.disabled=true
+   try{
+    const result=await rpc('claim')
+    d.replaceChildren()
+    put('h2',result.credited?'¡Se agregaron S/ 10.00 a tu saldo disponible!':'Ya reclamaste el bono',d)
+    put('button','Listo',d).onclick=()=>d.close()
+    if(result.credited&&!matchMedia('(prefers-reduced-motion: reduce)').matches)for(let i=0;i<50;i++){
+     const bit=put('i','',d);bit.style.background=['#ffca43','#69ca88','#ff796e','#58abed'][i%4]
+     bit.animate([{transform:'translate(0,0)'},{transform:'translate('+ (Math.random()*400-200)+'px,'+(Math.random()*320-180)+'px) rotate(460deg)',opacity:0}],{duration:1100,fill:'forwards'})
+    }
+    await refresh()
+   }catch{claim.disabled=false;claim.textContent='Reintentar'}
+  }
+  d.showModal()
+ }
+ open.welcome=welcome
  return open
 }

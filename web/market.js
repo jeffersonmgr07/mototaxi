@@ -1,4 +1,4 @@
-import {address} from './city.js'
+import {address,arc,svg} from './city.js'
 function itinerary(box,a,b){
  const list=put(box,'div','');list.className='stops'
  for(const [label,name] of [['Recojo',a],['Llegada',b]]){
@@ -65,7 +65,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   ride=''
  }
  function reset(){
-  window.Vault?.stopAlerts?.();lastSearch=null;locationFix=null;availability(false);$('proposal').hidden=true
+  detailCache.clear();readIds.clear();autoGps='';window.Vault?.stopAlerts?.();lastSearch=null;locationFix=null;availability(false);$('proposal').hidden=true
   clearInterval(ticker);removePreview();automatic=false;rendered='';if(sheet.open)sheet.close();for(const m of maps)m.remove();maps=[];drafts.clear();dismissed.clear();subscribed=false;feedKey='';epoch++;clearInterval(timer);stop();selected.clear();owner='';previous='';signature=''
   board.hidden=live.hidden=true;board.replaceChildren();feed.replaceChildren();$('units').replaceChildren()
   $('gps').hidden=true;$('gpsNote').textContent=''
@@ -91,78 +91,144 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    }catch{note.textContent='No se pudo enviar la posición.'}
   },()=>{note.textContent='Revisa el permiso y la señal GPS.'},{enableHighAccuracy:true,maximumAge:3000,timeout:15000})
  }
+ const detailCache=new Map(),readIds=new Map()
+ let autoGps='',chatVersion=0
+ function chat(t,key){
+  const d=$('contactDialog'),info=$('contactInfo'),version=++chatVersion
+  info.replaceChildren();d.dataset.key=key
+  put(info,'h2',t.me?'Mensaje al pasajero':'Mensaje al conductor')
+  const list=put(info,'div','');list.className='messages'
+  const form=put(info,'form',''),input=put(form,'input','')
+  input.maxLength=350;input.placeholder='Escribe un mensaje';input.required=true
+  const send=put(form,'button','Enviar'),note=put(info,'small','')
+  let loading=false
+  async function sync(body){
+   if(loading&&!body)return
+   loading=true
+   try{
+    const items=await rpc(body?'send':'chat',{ride:t.ride,body})
+    if(!d.open||version!==chatVersion)return
+    if(body)input.value=''
+    note.textContent=''
+    if(items.at(-1)?.id!==readIds.get(t.ride)||!list.children.length){
+     list.replaceChildren()
+     for(const item of items)put(list,'p',item.body).className=item.mine?'mine':''
+     list.scrollTop=list.scrollHeight
+     readIds.set(t.ride,items.at(-1)?.id)
+    }
+   }catch{note.textContent='No se pudo actualizar el chat. Revisa la conexión.'}
+   finally{loading=false;send.disabled=false}
+  }
+  form.onsubmit=e=>{e.preventDefault();if(input.value.trim()){send.disabled=true;sync(input.value.trim())}}
+  d.showModal();sync()
+  const timer=setInterval(()=>sync(),2500)
+  d.addEventListener('close',()=>{clearInterval(timer);chatVersion++;info.replaceChildren()},{once:true})
+ }
+ function moto(color=''){
+  const palette={roj:'#c93532',azul:'#2969c7',verd:'#547933',amarill:'#eaae15',negr:'#313438',blanc:'#e1e3e0',naranj:'#df6524',gris:'#818789',plat:'#acb4bf',morad:'#8146ac'}
+  const shade=Object.entries(palette).find(([k])=>color?.toLowerCase().includes(k))?.[1]||'#59743a'
+  return '<svg viewBox="0 0 80 80" aria-hidden="true"><path stroke="#18211a" stroke-width="11" stroke-linecap="round" d="M18 56v8m44-8v8M40 60v11"/><rect x="9" y="10" width="62" height="52" rx="16" fill="'+shade+'" stroke="#fff" stroke-width="2"/><path fill="#ffe8bb" d="M9 19Q8 4 40 4T71 19Q40 13 9 19"/><path fill="#14201f" d="M15 39l3-17Q24 15 40 25Q56 15 62 22l3 17Q40 43 15 39"/><g fill="#fff1c7"><circle cx="21" cy="50" r="5"/><circle cx="59" cy="50" r="5"/></g><path d="M30 60q10-21 20 0" fill="'+shade+'" stroke="#ffe8bb" stroke-width="3"/></svg>'
+ }
  async function track(rows){
-  const key=rows.map(t=>t.ride+t.status).sort().join()
+  const key=rows.map(t=>t.ride+t.status).sort().join(),stamp=epoch
   const background=service&&window.Vault.currentGps()
   if(background)ride=background
   bg.hidden=true
+  if(!background&&ride&&watch===null)ride=''
   if(ride&&!rows.some(t=>t.ride===ride&&t.me))stop()
   live.hidden=!rows.length
-  if(!rows.length){signature='';$('units').replaceChildren();if(pins)pins.clearLayers();return}
+  for(const id of detailCache.keys())if(!rows.some(t=>t.ride===id))detailCache.delete(id)
+  if(!rows.length){autoGps='';signature='';$('units').replaceChildren();if(pins)pins.clearLayers();return}
   if(!map){
    map=L.map('tripMap')
    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map)
    pins=L.layerGroup().addTo(map)
   }
+  await Promise.all(rows.map(async t=>{
+   const old=detailCache.get(t.ride)
+   if(old?.status===t.status&&Date.now()-old.at<30000)return
+   const p=await rpc('details',{ride:t.ride}).catch(()=>null)
+   if(epoch===stamp)detailCache.set(t.ride,{status:t.status,at:p?Date.now():0,p:p||{}})
+  }))
+  if(stamp!==epoch)return
   map.invalidateSize();pins.clearLayers()
-  const pts=[]
-  function dot(p,label,color){
+  const pts=[],from=point(rows[0].pickup),to=point(rows[0].destination)
+  function dot(p,title,html){
    if(!p)return
    pts.push(p)
-   const text=document.createElement('span');text.textContent=label
-   L.circleMarker(p,{radius:8,color:'#fff',fillColor:color,fillOpacity:1}).bindTooltip(text,{permanent:true,direction:label.startsWith('Llegada')?'bottom':'top',className:'stopTip'}).addTo(pins)
+   L.marker(p,{title,icon:L.divIcon({html,className:'tripPin',iconSize:[44,44],iconAnchor:[22,22]})}).addTo(pins)
   }
-  dot(point(rows[0].pickup),'Recojo · '+address(rows[0].pickup),'#365826')
-  dot(point(rows[0].destination),'Llegada · '+address(rows[0].destination),'#111')
+  function path(a,b){
+   if(!a||!b)return
+   const curve=arc(a,b)
+   L.polyline(curve,{color:'#fff',weight:8}).addTo(pins)
+   L.polyline(curve,{color:'#405e2d',weight:5}).addTo(pins)
+  }
+  dot(from,'Recojo',svg('user'));dot(to,'Destino',svg('flag'))
   const box=$('units');box.replaceChildren()
   $('gps').hidden=true
-  itinerary(box,rows[0].pickup,rows[0].destination)
-  put(box,'h2',rows.length+' en servicio · '+money(rows.reduce((s,t)=>s+t.fare,0)))
   for(const t of rows){
-   const card=put(box,'article','')
-   if(!t.me){
-    put(card,'h2',t.status==='arrived'?'Tu conductor llegó':t.status==='started'?'En viaje':'Conductor en camino')
-    const head=put(card,'div','');head.className='rideHead'
-    const img=put(head,'img','');img.src='./icon-192.png';img.alt=''
-    const data=put(head,'div','')
-    put(data,'b',(t.name||'Conductor')+(t.stars?' ★ '+t.stars:''))
-    put(data,'small',t.model||'Mototaxi')
-    put(head,'strong',t.plate)
-   }
-   put(card,'b',t.plate+' · '+t.riders+' pas. · '+money(t.fare))
-   put(card,'p',({accepted:'En camino al recojo',arrived:'En el recojo',started:'En viaje'})[t.status]+(t.pin?' · PIN '+t.pin:''))
+   const p=detailCache.get(t.ride).p,started=t.status==='started',arrived=t.status==='arrived'
+   const card=put(box,'article',''),target=started?to:from
+   const pos=t.fix&&Date.now()-Date.parse(t.fix.seen)<60000?[t.fix.lat,t.fix.lon]:null
+   if(pos)dot(pos,t.plate,moto(p.color))
+   path(pos||from,pos?target:to)
+   const minutes=pos&&target?Math.max(1,Math.ceil(L.latLng(pos).distanceTo(target)*1.3/250)):0
+   const eta=minutes?new Date(Date.now()+minutes*60000).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',timeZone:'America/Lima'}):''
+   put(card,'h2',t.me?(started?'Dirígete al destino':arrived?'Espera a tu pasajero':'Dirígete al punto de recojo'):arrived?'Tu conductor llegó':started?(eta?'Llegarás aprox. a las '+eta:'En viaje'):minutes?'El conductor llegará en ~'+minutes+' min':'Tu conductor está en camino')
    if(t.me){
+    put(card,'b','Tarifa del servicio · '+money(t.fare)+' · '+t.riders+(t.riders===1?' pasajero':' pasajeros'))
+    if(target&&!arrived){
+     const a=put(card,'a',started?'Navegar al destino':'Navegar al punto de recojo')
+     a.className='navigate';a.href='https://www.google.com/maps/dir/?api=1&destination='+target.join(',')
+    }
+    $('gps').dataset.ride=t.ride
+    if(service&&subscribed&&!background&&autoGps!==t.ride){
+     autoGps=t.ride
+     if(await startNative(t.ride))ride=t.ride
+    }
     bg.hidden=!service||(!background&&watch===null)
     bg.textContent=background?'Detener GPS':'Mantener GPS con pantalla bloqueada'
-    $('gps').hidden=!!background;
-    if(background)$('gpsNote').textContent='GPS en segundo plano · máximo 30 min'
-    else if(service&&watch===null)$('gpsNote').textContent='GPS inactivo'
-    $('gps').dataset.ride=t.ride
-    $('gps').textContent=watch===null?'Compartir GPS':'Dejar de compartir'
+    $('gps').hidden=!!background||ride===t.ride&&watch===null
+    $('gpsNote').textContent=background?'GPS activo · hasta 30 min':watch===null?'Esperando GPS…':'Compartiendo ubicación'
+   }else{
+    const head=put(card,'div','');head.className='vehicle'
+    const data=put(head,'div','')
+    put(data,'b',[t.model||'Mototaxi',p.color].filter(Boolean).join(' · '))
+    put(data,'strong',t.plate)
+    put(head,'span','').innerHTML=moto(p.color)
+    if(!pos&&!arrived)put(card,'small','Esperando ubicación del conductor')
    }
-   if(t.fix){
-    const pos=L.latLng(t.fix.lat,t.fix.lon),target=point(t.status==='started'?t.destination:t.pickup)
-    dot(pos,t.plate,'#159969')
-    if(target&&t.status!=='arrived'&&Date.now()-Date.parse(t.fix.seen)<60000){
-     const minutes=Math.max(1,Math.ceil(pos.distanceTo(target)*1.3/250))
-     if(t.status==='started')put(card,'b','Llegarás aproximadamente a las '+new Date(Date.now()+minutes*60000).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',timeZone:'America/Lima'}))
-     else put(card,'b',(t.status==='started'?'Llegada al destino':'Llegada al recojo')+' en aprox. '+minutes+' min')
-    }
-    put(card,'small','GPS '+new Date(t.fix.seen).toLocaleTimeString('es-PE'))
-   }else put(card,'small','Sin señal GPS reciente')
+   const row=put(card,'div','');row.className='people'
+   const person=put(row,'div','')
+   const name=p.name||(!t.me&&t.name)||(t.me?'Pasajero':'Conductor')
+   if(p.avatar?.startsWith('data:image/jpeg;base64,'))put(person,'img','').src=p.avatar
+   else put(person,'i',name[0])
+   put(person,'b',name+(!t.me&&t.stars?' ★ '+t.stars:''))
+   const message=button(row,'Mensaje',()=>chat(t,key))
+   message.insertAdjacentHTML('afterbegin',svg('message'))
+   if(t.last_message&&t.last_message!==readIds.get(t.ride)){message.className='newMsg';window.Vault?.alertTrip?.('chat:'+t.last_message,'Mensaje de tu viaje','Abre Mensaje para leerlo')}
+   const call=button(row,'Llamar',()=>{
+    const d=$('contactDialog'),info=$('contactInfo')
+    info.replaceChildren();put(info,'h2',name)
+    if(p.phone){
+     put(info,'a','Llamada normal · '+p.phone).href='tel:'+p.phone
+     put(info,'a','Abrir WhatsApp para llamar').href='https://wa.me/'+p.phone.slice(1)
+    }else put(info,'p','Número no compartido. Usa Mensaje para comunicarte durante el viaje.')
+    d.dataset.key=key;d.showModal()
+   })
+   call.insertAdjacentHTML('afterbegin',svg('phone'))
    if(!t.me){
-    button(card,'Contacto y pago',()=>run(async()=>{
-     const p=await api('/rest/v1/rpc/moto_service',{op:'contact',data:{ride:t.ride}})
-     const d=$('contactDialog'),info=$('contactInfo')
-     info.replaceChildren();put(info,'h2',p.name||t.plate)
-     if(p.phone){put(info,'a','Llamar '+p.phone).href='tel:'+p.phone;put(info,'a','WhatsApp').href='https://wa.me/'+p.phone.slice(1)}
-     for(const k of ['yape','plin'])if(p[k])put(info,'p',k.toUpperCase()+' '+p[k])
-     for(const k of ['yape','plin'])if(p[k])button(info,'Copiar número de '+(k==='yape'?'Yape':'Plin'),async e=>{
-      try{await navigator.clipboard.writeText(p[k]);e.target.textContent='Número copiado'}catch{e.target.textContent='Copia el número mostrado arriba'}
+    const pay=put(card,'div','');pay.className='payment'
+    put(pay,'b','Pagar al conductor '+money(t.fare))
+    for(const k of ['Yape','Plin']){
+     const number=p[k.toLowerCase()]
+     if(number)button(pay,k+' · '+number+'   Copiar',async e=>{
+      try{await navigator.clipboard.writeText(number);e.target.textContent=k+' · '+number+' ✓'}catch{e.target.textContent=k+' · '+number}
      })
-     put(info,'small','Solo simulación. No transfieras dinero.')
-     d.dataset.key=key;d.showModal()
-    })).className='alt'
+    }
+    if(!p.yape&&!p.plin)put(pay,'small','Consulta la forma de pago con tu conductor.')
+    put(pay,'small','Ensayo sin transferencias reales')
     const actions=put(card,'div','');actions.className='pairBtns'
     button(actions,'Seguridad',()=>{
      const d=$('contactDialog'),info=$('contactInfo')
@@ -185,7 +251,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
     })).className='alt'
    }
   }
-  if(pts.length>=2)L.polyline(pts.slice(0,2),{color:'#41662d',weight:4}).addTo(pins)
+  itinerary(box,rows[0].pickup,rows[0].destination)
   if(map.getSize().x&&pts.length&&(signature!==key||pts.some(p=>!map.getBounds().contains(p))))map.fitBounds(pts,{padding:[65,62],maxZoom:16})
   signature=map.getSize().x?key:''
  }
@@ -290,7 +356,9 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
     offers(s,true)
    })
    const accept=actions.lastElementChild
-   accept.dataset.bid=b.expires;accept.dataset.duration=s.bid_duration||60
+   accept.dataset.bid=b.expires;accept.dataset.duration=s.bid_duration||15
+   const ms=Math.max(0,Date.parse(b.expires)-Date.now())
+   accept.animate([{backgroundSize:Math.min(100,ms/(10*accept.dataset.duration))+'% 100%'},{backgroundSize:'0% 100%'}],{duration:ms,fill:'forwards',easing:'linear'})
   }
   const picked=available.filter(b=>selected.has(b.id))
   const total=picked.reduce((n,b)=>n+b.price,0),capacity=picked.reduce((n,b)=>n+b.capacity,0)
@@ -339,7 +407,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
  }
  function availability(on){
   subscribed=on
-  $('checkOffers').textContent=on?'Desconectarme':'Conectarme'
+  $('checkOffers').textContent=on?'⏻  Desconectarme':'Conectarme'
   $('availability').textContent=on?'En línea · Se aceptan servicios':'No se aceptan servicios'
   $('availability').classList.toggle('online',on)
  }
@@ -358,11 +426,11 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   if(stamp!==epoch||!subscribed)return
   if(stale()&&app==='driver'){
    $('availability').textContent='Sin ubicación · Esperando GPS'
-   feed.classList.remove('incoming');feedKey='';feed.textContent='Activa el GPS preciso para recibir solicitudes a 5 km.'
+   feed.classList.remove('incoming');feedKey='';feed.textContent='Activa el GPS preciso para recibir solicitudes hasta 10 km.'
    return
   }
   if(app==='driver')availability(true)
-  const rows=await rpc('requests',stale()?{}:{near:true,lat:locationFix.coords.latitude,lon:locationFix.coords.longitude})
+  const rows=await rpc('requests',stale()?{}:{near:true,expand:true,lat:locationFix.coords.latitude,lon:locationFix.coords.longitude})
   if(stamp!==epoch)return
   if(!subscribed)return
   const next=JSON.stringify(rows.filter(f=>left(f.expires)>0))
@@ -386,30 +454,47 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    const title=put(card,'div','');title.className='clockline'
    put(title,'strong',money(f.offer))
    put(title,'span',f.people+(f.people===1?' pasajero':' pasajeros')+' · Por unidad').className='fareTag'
-   countdown(title,f.expires,60)
+   countdown(title,f.expires,120)
    itinerary(card,f.from_label||f.origin_area||'Zona de recojo',f.to_label||f.end_area||'Zona de llegada')
-   const m=put(card,'div','');m.className='miniMap'
-   maps.push(routeMap(m,[f.lat,f.lon],[f.endlat,f.endlon],false))
+   if(f.declined){
+    const msg='Se rechazó tu oferta de '+money(f.rejected_price)+'. Puedes enviar otra.'
+    put(card,'small',msg)
+    if(!seen.has(f.declined)){seen.add(f.declined);feed.classList.add('incoming');window.Vault?.alertTrip?.('decline:'+f.declined,'Oferta rechazada',msg)}
+   }
+   const mini=put(card,'details','');put(mini,'summary','Ver mapa')
+   const m=put(mini,'div','');m.className='miniMap'
+   mini.ontoggle=()=>{if(mini.open&&!m.childNodes.length)maps.push(routeMap(m,[f.lat,f.lon],[f.endlat,f.endlon],false))}
    put(card,'div',metrics(f)).className='metricsTrip'
    if(f.mine)put(card,'small','Tu oferta '+money(f.mine))
    if((drafts.get(f.id)-f.offer)%50)drafts.delete(f.id)
-   const read=selector(card,Math.min(f.maximum,Math.max(f.offer,drafts.get(f.id)||f.mine||f.offer)),f.offer,f.maximum,v=>{drafts.set(f.id,v);send.textContent=v===f.offer?'Ofrecer su tarifa':'Enviar contraoferta'},50)
+   const read=selector(card,Math.min(f.maximum,Math.max(f.offer,drafts.get(f.id)||f.mine||f.offer)),f.offer,f.maximum,v=>{drafts.set(f.id,v);send.textContent='Enviar oferta'},50)
    const act=op=>()=>run(async()=>{if(!subscribed||!left(f.expires))return 'Solicitud vencida';await rpc(op,{id:f.id,price:read(),minutes:estimate(f)});await inbox()})
-   const send=button(card,f.mine?'Actualizar propuesta':'Ofrecer su tarifa',act('bid'))
+   const send=button(card,f.mine?'Actualizar propuesta':'Enviar oferta',act('bid'))
    if(f.mine)button(card,'Retirar',act('withdraw')).className='alt'
    else button(card,'Descartar',()=>{dismissed.add(f.id);card.remove();if(!feed.querySelector('article')){feed.classList.remove('incoming');feed.textContent='Esperando nuevas solicitudes…'}}).className='alt'
   }
  }
- $('checkOffers').onclick=()=>run(async()=>{
+ function locationPrompt(){
+  return new Promise(resolve=>{
+   const d=put(document.body,'dialog','');d.className='mdDialog'
+   put(d,'h2','Moto Driver solicita acceso a tu ubicación')
+   put(d,'p','Recibirás solicitudes a 5 km y hasta 10 km si la búsqueda se amplía mientras estés en línea. Usaremos tu ubicación incluso con la pantalla bloqueada. Desconéctate para dejar de recibir solicitudes.')
+   button(d,'Permitir ubicación',()=>d.close('ok'))
+   button(d,'Cancelar',()=>d.close()).className='alt'
+   d.onclose=()=>{resolve(d.returnValue==='ok');d.remove()};d.showModal()
+  })
+ }
+ $('checkOffers').onclick=async()=>{
+  if(!subscribed&&app==='driver'&&window.Vault?.listen&&!await locationPrompt())return
+  run(async()=>{
   if(!subscribed){
-   if(app==='driver'&&window.Vault?.listen&&!confirm('Recibirás solicitudes a 5 km. Mientras estés en línea, Moto Driver usará tu ubicación incluso con la pantalla bloqueada. Pulsa Desconectarme para detenerlo. ¿Conectarte?'))return
    availability(true)
    try{await inbox();await listen(true)}catch(e){window.Vault?.stopAlerts?.();availability(false);throw e}
   }else {
    window.Vault?.stopAlerts?.();seen.clear();feed.classList.remove('incoming');availability(false);locationFix=null;feed.replaceChildren();feedKey='';dismissed.clear();for(const m of maps)m.remove();maps=[]
    try{await rpc('offline')}catch{return 'Sin conexión. Los avisos se detuvieron, pero tus ofertas pueden seguir vigentes hasta vencer.'}
   }
- })
+ })}
  async function poll(){
   if(document.hidden||loading||$('panel').hidden)return
   const stamp=epoch
@@ -450,7 +535,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
  return {reset,start:()=>{
   if(app==='driver'&&window.Vault?.listening?.())availability(true)
   if(app)window.Vault?.askAlerts?.()
-  clearInterval(ticker);ticker=setInterval(tick,1000);clearInterval(timer);poll();timer=setInterval(()=>{if(document.body.classList.contains('accountView'))poll()},5000)},
+  clearInterval(ticker);ticker=setInterval(tick,1000);clearInterval(timer);poll();timer=setInterval(()=>{if(document.body.classList.contains('accountView'))poll()},2500)},
  async plan(pickup,destination,riders){
   const data={pickup,destination,riders},s=await rpc('preview',data)
   const box=$('proposal');box.replaceChildren();box.hidden=false

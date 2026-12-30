@@ -1,5 +1,10 @@
 const $=id=>document.getElementById(id)
+export function arc(a,b){
+ const dy=b[0]-a[0],dx=b[1]-a[1]
+ return Array.from({length:65},(_,i)=>{const t=i/64,h=.09*Math.sin(Math.PI*t);return [a[0]+dy*t-dx*h,a[1]+dx*t+dy*h]})
+}
 const icons={
+ flag:'M5 22V3h14l-3 5 3 5H5',message:'M3 4h18v13H9l-6 4zM8 9h8M8 13h5',phone:'M4 3h5l1 5-3 2q2 5 7 7l2-3 5 1v5Q5 23 4 3z',
  menu:'M3 5h18M3 12h18M3 19h18',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
  pin:'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  gps:'M3 10 21 3l-7 18-3-8z', dot:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
@@ -13,7 +18,7 @@ const icons={
  city:'M2 21h20M4 21V4h9v17M13 10h7v11M8 8h1M8 12h1M8 16h1',
  plus:'M5 12h14M12 5v14',bike:'M7 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M23 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M4 14V6h10l6 11M5 12h8v5H8M10 6v6'
 }
-const svg=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg>'
+export const svg=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg>'
 function row(parent,i,title,detail,fn){
  const b=document.createElement('button'),s=document.createElement('span')
  b.type='button';b.className='row';b.innerHTML=svg(i);s.textContent=title
@@ -134,8 +139,7 @@ export function city({account,request,history,native,quote,plan}){
   }
   if(cls.contains('booking')&&preview){
    map.invalidateSize({pan:false});layer.clearLayers()
-   const [a,b]=preview,dy=b[0]-a[0],dx=b[1]-a[1]
-   const curve=Array.from({length:33},(_,i)=>{const t=i/32,h=.55*t*(1-t);return [a[0]+dy*t-dx*h,a[1]+dx*t+dy*h]})
+   const [a,b]=preview,curve=arc(a,b)
    L.polyline(curve,{color:'#41662d',weight:5,interactive:false}).addTo(layer)
    ;[a,b].forEach(([lat,lng],i)=>marker({lat,lng,name:i?'Llegada':'Recojo'},i?'to':'from'))
    map.fitBounds(curve,{paddingTopLeft:[50,62],paddingBottomRight:[65,28],maxZoom:17,animate:false});return
@@ -343,6 +347,11 @@ export function city({account,request,history,native,quote,plan}){
  for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{
   const r=d.getBoundingClientRect()
   if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()
+ })
+ $('map').addEventListener('finished',()=>{
+  dest=preview=null;pickup=plaza;riders=1;editing='to';capacity()
+  sessionStorage.removeItem('city-draft')
+  $('goMap').onclick()
  })
  $('goMap').onclick=()=>{
   if(document.body.classList.contains('signedOut'))return

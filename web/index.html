@@ -130,7 +130,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <div id="keys" hidden><button id="addKey">Registrar llave de acceso</button><div id="keyList"></div></div>
 <div id="mfa" hidden><h3>Panel de operaciones</h3><p>La primera vez, vincula una aplicación de autenticación y escanea el QR. Si ya la vinculaste, escribe el código actual.</p><button id="enroll" class="alt">Vincular autenticador</button><img id="qr" hidden width="200" alt="QR temporal para autenticador"><label>Código del autenticador<input inputmode="numeric" autocomplete="one-time-code" id="totp" maxlength="6"></label><button id="elevate">Validar segundo factor</button></div>
 <button id="others" class="alt">Cerrar otras sesiones</button><button class="alt" id="global">Salir de todos los dispositivos</button></details>
-<details id="academy"><summary>Buenos conductores · Opcional</summary><div id="lessons"></div></details>
+<details id="academy"><summary>Buenos conductores</summary><div id="lessons"></div></details>
 <section id="onboard" hidden><h2>Registro de conductor</h2><p id="progress"></p>
 <form id="evidence"><small>Solo documentos ficticios. JPG, PNG o PDF de hasta 4 MB por archivo.</small>
 <div id="fields"></div><button value="draft" formnovalidate class="alt">Guardar borrador</button><button value="submit">Enviar a revisión</button></form></section>
@@ -219,21 +219,21 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <dialog id="cancelSheet"><button class="alt" id="keepSearch">Seguir buscando</button><h2>¿Por qué quieres cancelar?</h2><div id="reasons"></div></dialog>
 <section id="proposal" hidden></section>
 <section id="board" hidden></section>
-<section id="live" hidden><h2>Seguimiento del viaje</h2>
+<section id="live" hidden>
 <div id="tripMap"></div><button id="gps" hidden>Compartir GPS</button><button id="backgroundGps" hidden></button><small id="gpsNote"></small><div id="units"></div></section>
 <div id="balance" hidden>Saldo disponible<b id="available"></b><small id="held"></small><button id="topUp">Recargar</button></div>
 <section id="active" hidden>
 <h2 id="status"></h2><p id="route"></p><strong id="pin"></strong>
 <div id="peer" hidden></div><label id="share">Código para el conductor<input readonly id="code"></label>
 <label id="check">PIN del pasajero<input id="passcode" inputmode="numeric" maxlength="6"></label>
-<button data-action="arrive">Marcar llegada</button><button data-action="start">Validar PIN e iniciar</button>
+<button data-action="arrive">Marcar llegada</button><button data-action="start">Iniciar viaje</button>
 <button data-action="finish">Terminar viaje</button><button data-action="cancel" class="alt">Cancelar viaje</button>
 </section>
 <div id="ratings"></div><section id="request"><h2>Servicio por código</h2><p>Para negociar o pedir varias unidades, elige los puntos en el mapa.</p>
 <form id="routeForm"><label>Recojo<input id="pickup" required minlength="3" maxlength="100" placeholder="Paradero Central"></label>
 <label>Destino<input id="destination" required minlength="3" maxlength="100" placeholder="Mercado"></label>
 <label>Pasajeros, incluidos niños<input id="count" type="number" min="1" max="3" required value="1"></label><button>Solicitar por S/ 3,00</button></form></section>
-<section id="driver"><h2>Solicitudes de viaje</h2>
+<section id="driver">
 <p id="application"></p><form id="apply" hidden><label>Placa ficticia<input required id="plate" pattern="[A-Za-z0-9\-]{5,10}" placeholder="TEST01"></label><button>Enviar solicitud</button></form>
 <button id="checkOffers" type="button">Conectarme</button><p role="status" id="availability">No se aceptan servicios</p>
 <small>Ubicaciones aproximadas. Actualización automática al activar la búsqueda.</small><div id="feed"></div><form id="accept"><label>Código del viaje<input id="ride" required></label><p>Tarifa S/ 3,00 · Comisión S/ 0,30 · Neto S/ 2,70</p><button>Aceptar viaje</button></form>

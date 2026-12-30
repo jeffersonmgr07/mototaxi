@@ -29,6 +29,7 @@ async function api(path,{op,data}){
  if(op==='post')search.bids.push({...search.bids[0],id:'z2',minutes:3,price:300,name:'Marcos'})
  if(op==='decline')search.bids=search.bids.filter(b=>b.id!==data.bid)
  if(op==='confirm'){search={};rides=[{ride:'abc',plate:'MDT001',status:'accepted',fare:350,riders:1,pickup:a,destination:z,fix:{lat:-12.23,lon:-76.862,seen:new Date()}}]}
+ if(op==='details')return {name:'Carlos',color:'Rojo',phone:'+51900000001',yape:'900000001'}
  if(op==='options')return search
  if(op==='tracking')return rides
  if(op==='requests')return [{id:'z',people:1,offer:300,maximum:450,lat:-12.23,lon:-76.86,endlat:-12.24,endlon:-76.85,from_label:'Jirón Grau',to_label:'Plaza de Armas',expires,suggested:300}]
@@ -71,7 +72,15 @@ window.driverDemo=()=>{m.reset();document.body.dataset.screen='driver';document.
    t.get_by_text('Buscando conductores',exact=True).wait_for()
    t.evaluate('window.newOffer()')
    t.get_by_text('Aceptar',exact=True).click()
-  if i==2:t.evaluate("driverDemo()")
+  if i==2:
+   assert t.locator('.tripPin').count()==3
+   assert 'Rojo' in t.locator('#units').inner_text()
+   assert '900000001' in t.locator('#units').inner_text()
+   t.locator('.people').get_by_text('Llamar').click()
+   assert t.locator('#contactInfo a').first.get_attribute('href')=='tel:+51900000001'
+   assert t.locator('#contactInfo a').last.get_attribute('href')=='https://wa.me/51900000001'
+   t.locator('#contactDialog button').click()
+   t.evaluate("driverDemo()")
  assert not errors,errors
  b.close()
 with sync_playwright() as p:

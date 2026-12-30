@@ -276,3 +276,63 @@ body:has(#board.hasOffers:not([hidden])).booking,body.driverHome:has(#feed.incom
 #panel #board.hasOffers>.clockline h2{color:white}
 #panel #board.hasOffers .pairBtns button[data-bid]:not(.alt){color:#102610;background:linear-gradient(to right,#c5ef9d var(--remaining),#90b171 var(--remaining))}
 @media(max-width:370px){#panel .bidCard .clockline strong{font-size:21px}#panel .clockline .fareTag{font-size:11px}}
+
+/* Viaje activo */
+.inRide[data-screen=trip] :is(#account>:not(#panel,#contactDialog),#refresh,#status,#route,#pin,#balance,#academy,#request,#driver,header){display:none!important}
+.inRide[data-screen=trip] main,.inRide #live,.inRide #active{margin:0 auto;padding:0;border:0}
+.inRide #panel #tripMap{height:40dvh;border-radius:0}
+.inRide #active{padding:0 16px 22px}
+#units{padding:0 16px}
+#units article{margin:0;padding:16px 0;border:0;box-shadow:none}
+#units h2{margin:0 0 12px;font-size:21px;letter-spacing:-.5px}
+.tripPin svg{width:44px;height:44px;filter:drop-shadow(0 2px 3px #16251b55)}
+.tripPin svg[stroke]{background:#14221b;color:white;padding:9px;border:2px solid white;border-radius:15px}
+.vehicle,.people{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vehicle svg{height:62px;width:66px}
+.vehicle strong{display:table;background:#e9ebe8;border-radius:7px;padding:3px 12px;margin-top:6px}
+.people{border-top:1px solid #ebede9;margin:12px 0;padding:14px 0;text-align:center}
+.people>*{flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}
+#units .people button{display:flex;flex-direction:column;background:white;color:#14221b;gap:6px;padding:0;margin:0}
+.people svg,.people img,.people i{width:44px;height:44px;border-radius:50%;background:#d9f2ab;padding:10px;display:block;margin:auto}
+.people img{object-fit:cover;padding:0}
+.people i{font:700 19px system-ui}
+#units .people .newMsg svg{box-shadow:0 0 0 3px #f7b43b}
+.payment,.lesson,.messages p{background:#f3f5ef;padding:16px;border-radius:18px;overflow-wrap:anywhere}
+.payment small,.lesson{display:block;margin:10px 0}
+#units .payment button,.messages .mine{color:#203719;background:#dff3ba}
+.messages{max-height:44dvh;overflow-y:auto}
+.messages p{width:fit-content;max-width:85%;margin:8px 0;padding:10px 14px}
+.messages .mine{margin-left:auto}
+#contactInfo a,.navigate{display:block;text-align:center;background:var(--green);padding:14px;color:white;text-decoration:none;font-weight:650;border-radius:16px;margin:12px 0}
+#gpsNote{display:block;text-align:center}
+#panel #board.hasOffers .pairBtns button[data-bid]:not(.alt){background:#94b67b linear-gradient(#c5ef9d,#c5ef9d) left center/100% 100% no-repeat}
+#panel #feed article.bidCard{padding:12px;margin:9px 0;border-radius:19px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#feed .bidCard>:not(button){grid-column:1/-1}
+#panel #feed .bidCard :is(.stops,.metricsTrip,details,.riderBar,button){margin:0;padding:5px 8px}
+#panel #feed .bidCard .riderBar{min-height:0}
+#panel #feed .bidCard button{min-height:42px;font-size:14px}
+#panel #feed .bidCard .riderBar button{height:40px;width:42px}
+#panel #feed .bidCard .stops small{display:none}
+#panel #feed .bidCard .stops b{font-size:14px}
+#panel #feed .bidCard .metricsTrip{font-size:13px;line-height:1.4}
+#panel #feed .bidCard summary{font-size:13px;color:#405d31}
+#driverSheet.fullPage{inset:0;width:100%;max-width:590px;height:100dvh;max-height:100dvh;border-radius:0}
+#driverSheet.fullPage article{background:#f5f7f1;padding:16px;margin:10px 0;border-radius:16px}
+#driverSheet input{margin:16px 0}
+.reviewSheet,.gift{text-align:center}
+.reviewSheet h2{margin:5px 20px}
+.reviewSheet .closeReview{position:absolute;top:12px;right:12px;width:36px;min-height:36px;font-size:22px;background:#f1f2ed;color:#17241a;border-radius:50%}
+.reviewSheet .stars{margin:18px 0;justify-content:center}
+.reviewSheet .stars button{width:17%;font-size:clamp(34px,11vw,52px);min-height:50px}
+.reviewSheet .stars button[aria-pressed=true]{color:#ffbf32}
+.reviewSheet .chips{justify-content:center;flex-wrap:wrap;margin-bottom:18px}
+.reviewSheet textarea{width:100%;background:#f5f5f2;border:0;font:inherit;border-radius:14px;padding:12px}
+.reviewSheet .primary,.mdDialog button,#driverSheet button,#contactInfo button{margin-top:12px;background:var(--green);color:white}
+.mdDialog .alt,#driverSheet .alt{background:#eff3ec;color:#223622}
+.present{font-size:56px;animation:pop .55s ease-out}
+@keyframes pop{from{transform:scale(.3) rotate(-14deg)}70%{transform:scale(1.2) rotate(10deg)}}
+.gift i{position:absolute;left:50%;top:50%;width:7px;height:12px;pointer-events:none}
+[data-app=driver] :is(#others,#global,#security>summary,#academy>summary){display:none}
+[data-app=driver][data-screen=security] #security:before{content:'Seguridad y sesión';font-size:21px;font-weight:700}
+[data-app=driver][data-screen=academy] #academy:before{content:'Buenos conductores';font-size:21px;font-weight:700}
+.reviewSheet .chips button:not([aria-pressed=true]){background:#f4f4ef}

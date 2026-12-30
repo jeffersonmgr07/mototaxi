@@ -185,7 +185,7 @@ public final class MainActivity extends Activity {
    }
   });
   WebSettings s=web.getSettings();
-  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.9.4 (app.motodriver.lat)");
+  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.9.5 (app.motodriver.lat)");
   s.setJavaScriptEnabled(true);
   s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false);
@@ -193,7 +193,7 @@ public final class MainActivity extends Activity {
   s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   web.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){Uri u=req.getUrl();
-    if(req.isForMainFrame()&&req.hasGesture()&&local(Uri.parse(view.getUrl()))&&(u.toString().matches("tel:[+]519[0-9]{8}")||u.toString().matches("https://wa[.]me/519[0-9]{8}"))){
+    if(req.isForMainFrame()&&req.hasGesture()&&local(Uri.parse(view.getUrl()))&&(u.toString().matches("tel:[+]519[0-9]{8}")||u.toString().matches("https://wa[.]me/519[0-9]{8}")||u.toString().matches("https://www[.]google[.]com/maps/dir/[?]api=1&destination=-?[0-9.]+,-?[0-9.]+"))){
      try{startActivity(new Intent("tel".equals(u.getScheme())?Intent.ACTION_DIAL:Intent.ACTION_VIEW,u));}catch(android.content.ActivityNotFoundException ignored){} return true;}
     if(local(u)&&"/piloto.html".equals(u.getPath())){view.addJavascriptInterface(vault,"Vault");view.loadUrl(home());return true;}
     return !local(u);}

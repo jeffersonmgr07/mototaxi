@@ -48,7 +48,7 @@ public final class DispatchAlerts extends Service implements LocationListener {
   nm.createNotificationChannel(new NotificationChannel("connected","Estado de conexión",NotificationManager.IMPORTANCE_LOW));
   Notification n=new Notification.Builder(this,"connected").setSmallIcon(android.R.drawable.ic_menu_mylocation)
    .setContentTitle(driver?"Moto Driver · En línea":"Moto Driver · Viaje activo")
-   .setContentText(driver?"GPS activo para solicitudes a 5 km · Toca para abrir":"Buscando novedades de tu viaje")
+   .setContentText(driver?"GPS activo para solicitudes hasta 10 km · Toca para abrir":"Buscando novedades de tu viaje")
    .setContentIntent(open(this)).setOngoing(true).build();
   try{
    startForeground(94,n);
@@ -87,6 +87,7 @@ public final class DispatchAlerts extends Service implements LocationListener {
     JSONObject r=rides.getJSONObject(j);
     if(r.optBoolean("me")!=driver)continue;
     active=true;
+    if(!r.isNull("last_message"))alert(this,"chat:"+r.getString("last_message"),"Mensaje de tu viaje","Toca para ver el mensaje");
     String status=r.getString("status");
     String msg=driver?"Servicio confirmado":("arrived".equals(status)?"Tu conductor llegó al recojo":"started".equals(status)?"Viaje iniciado":"Tu conductor está en camino");
     alert(this,"ride:"+r.getString("ride")+":"+status,msg,"Unidad "+r.optString("plate"));
@@ -95,10 +96,11 @@ public final class DispatchAlerts extends Service implements LocationListener {
    if(driver){
     Location l=fix;
     if(l==null||SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos()>90000000000L)return;
-    JSONArray rows=new JSONArray(rpc("requests",new JSONObject().put("near",true).put("lat",l.getLatitude()).put("lon",l.getLongitude())));
+    JSONArray rows=new JSONArray(rpc("requests",new JSONObject().put("near",true).put("expand",true).put("lat",l.getLatitude()).put("lon",l.getLongitude())));
     for(int j=0;!stopped&&j<rows.length();j++){
      JSONObject r=rows.getJSONObject(j);
      if(!r.isNull("mine"))continue;
+     if(!r.isNull("declined"))alert(this,"decline:"+r.getString("declined"),"Oferta rechazada","Tu oferta de "+price(r.getInt("rejected_price"))+" fue rechazada. Puedes enviar otra.");
      alert(this,"request:"+r.getString("id"),"Nueva solicitud · "+price(r.getInt("offer")),
        r.optString("from_label","Recojo")+" → "+r.optString("to_label","Destino")+"\nAl recojo ≈ "+leg(r.getDouble("pickup_km"))+"\nViaje ≈ "+leg(r.getDouble("trip_km")));
     }

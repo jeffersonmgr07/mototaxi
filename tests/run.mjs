@@ -2,7 +2,7 @@ import {PGlite} from '@electric-sql/pglite'
 import {readFileSync,readdirSync} from 'node:fs'
 const db=new PGlite()
 try {
- await db.exec(`create role service_role; create role authenticated; create role anon; create schema auth;
+ await db.exec(`create role service_role; create role authenticated; create role anon; create schema auth;create table auth.sessions(id uuid,user_id uuid,created_at timestamptz);
  create table auth.users(id uuid primary key, raw_user_meta_data jsonb,phone text,phone_confirmed_at timestamptz,email text,email_confirmed_at timestamptz);
  create schema storage; create table storage.objects(bucket_id text,name text); create table storage.buckets(id text,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
  create function auth.jwt() returns jsonb language sql as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;
@@ -36,4 +36,6 @@ try {
  console.log(runs,'sequential PGlite cycles, p95 ms',Math.ceil(times[Math.ceil(runs*.95)-1]))
  console.log((await db.exec(readFileSync("tests/market.sql","utf8"))).flatMap(r=>r.rows))
  console.log((await db.exec(readFileSync('tests/pilot.sql','utf8'))).flatMap(r=>r.rows))
+ await db.exec(readFileSync('supabase/postgis/20261230030000_journey.sql','utf8'))
+ console.log((await db.exec(readFileSync('tests/journey.sql','utf8'))).flatMap(r=>r.rows))
 } catch(e){console.error(e.message,e.where,e.position);process.exitCode=1} finally {await db.close()}

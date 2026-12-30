@@ -84,23 +84,20 @@ Element.prototype.getAttribute=function(k){return this[k]}
 Element.prototype.querySelectorAll=function(){return this.children.filter(b=>b['aria-pressed']==='true')}
 Element.prototype.remove=function(){this.removed=true}
 const {community}=await import('data:text/javascript;base64,'+readFileSync('web/service.js').toString('base64'))
-let payload,result
+let payload,result,returned=false
+Element.prototype.dataset={}
 const social=community(async(path,{op,data})=>{
  if(op==='pending')return [{id:'ride',passenger:true,destination:'Mercado'}]
- if(op==='contact')return {phone:'+51900000001',yape:'900000001'}
+
  payload=data
-},fn=>{result=fn()})
-await social.contact({ride:'ride',passenger:true,status:'accepted'})
-assert.equal(get('peer').children[3].children[0].href,'tel:+51900000001')
-assert.equal(get('peer').children[3].children[1].href,'https://wa.me/51900000001')
-await social.contact({ride:'ride',status:'completed'})
-assert(get('peer').hidden)
+},fn=>{result=fn()},()=>{returned=true})
 await social.pending()
-const form=get('ratings').children[0]
+const form=document.body.lastElementChild.children[1]
 const [,,stars,tags,note]=form.children
 stars.children[2].click();assert(!note.hidden);note.value='Test'
 stars.children[4].click();assert(note.hidden);tags.children[1].click()
 form.onsubmit({preventDefault(){}});await result
+assert(returned)
 assert.deepEqual(payload,{ride:'ride',stars:5,badges:['Vehículo limpio'],note:''})
 console.log('Place names, trip links and five-star feedback OK')
 for(let i=2;i<=12;i++){

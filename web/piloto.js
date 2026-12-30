@@ -21,6 +21,7 @@ async function api(path,body){
  const response=await fetch(url+path,{method:body?'POST':'GET',headers,body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout?.(15000)})
  const data=await response.json().catch(()=>null)
  if(!response.ok){
+  if(data?.message==='Sesión reemplazada'&&fixed==='driver'){reset();auth.signOut({scope:'local'});throw Error(data.message)}
   if(response.status===401 && token) reset()
   if(data?.message==='Pruebas cerradas') throw Error('Cuenta registrada. Falta habilitarla para la prueba cerrada.')
   if(response.status===429) throw Error('Demasiados intentos. Espera antes de volver a probar.')
@@ -35,7 +36,12 @@ async function api(path,body){
  }
  return data
 }
-const social=community(api,run),dispatch=fleet(api,run)
+function backHome(){
+ if(!el('active').hidden)return
+ if(driving)account('driver')
+ else el('map').dispatchEvent(new Event('finished'))
+}
+const social=community(api,run,backHome),dispatch=fleet(api,run)
 let watch=null
 const exchange=market(api,run,()=>update(),async ride=>{
  const session=checked(await auth.getSession()).session
@@ -47,7 +53,8 @@ const exchange=market(api,run,()=>update(),async ride=>{
 })
 function reset(){
  document.body.classList.add('signedOut','accountView')
- document.body.classList.remove('driverHome','booking')
+ document.querySelectorAll('dialog[open]').forEach(d=>d.close())
+ document.body.classList.remove('driverHome','booking','inRide')
  document.body.dataset.screen='login'
  exchange.reset()
  clearInterval(watch);social.clear();el('ratings').replaceChildren()
@@ -74,10 +81,11 @@ async function update(action='view',a='',b='',id=trip){
  if(fixed&&s.ride&&!!s.passenger!==(fixed==='passenger')){
   s.ride=null;s.status='';s.pin='';s.pickup=s.destination=''
  }
+ const prior=trip&&!el('active').hidden
  trip=s.ride
  const open=trip&&!['cancelled','completed'].includes(s.status)
  clearInterval(watch)
- social.contact(s)
+ social.clear()
  if(open)watch=setInterval(async()=>{
   if(document.hidden||busy)return
   const previous=trip
@@ -85,17 +93,17 @@ async function update(action='view',a='',b='',id=trip){
    const latest=await api('/rest/v1/rpc/mototaxi',{action:'view',trip:null,a:'',b:''})
    if(busy||previous!==trip||!token)return
    if(latest.status!==s.status||latest.ride!==trip){social.clear();await update()}
-   else await social.contact(latest)
+
   }catch{social.clear()}
  },12000)
  el('panel').hidden=false
  el('active').hidden=!open
  el('status').textContent=labels[s.status]||''
  el('route').textContent=trip?(s.riders||1)+(s.riders>1?' pasajeros · ':' pasajero · ')+address(s.pickup)+' → '+address(s.destination)+' · '+money(s.fare):''
- el('pin').textContent=s.pin?'PIN '+s.pin:''
+ el('pin').textContent=''
  el('share').hidden=s.status!=='requested'
  el('code').value=trip||''
- el('check').hidden=s.passenger||s.status!=='arrived'
+ el('check').hidden=true
  el('passcode').value=''
  const next={accepted:'arrive',arrived:'start',started:'finish'}
  document.querySelectorAll('[data-action]').forEach(btn=>{
@@ -104,13 +112,16 @@ async function update(action='view',a='',b='',id=trip){
  el('request').hidden=el('driver').hidden=!!open
  el('panel').dataset.enabled=String(s.application==='approved')
  if(s.application==='approved')el('onboard').hidden=true
- el('balance').hidden=s.application!=='approved'
+ el('balance').hidden=!!open||s.application!=='approved'
  el('available').textContent=money(s.available)
- el('held').textContent='Promocional '+money(s.promo)+' · Retenido '+money(s.held)
+ el('held').hidden=!(s.held>0);el('held').textContent=s.held>0?'Retenido '+money(s.held):''
  el('apply').hidden=true
  el('accept').hidden=s.application!=='approved'
  el('application').textContent=({submitted:'En revisión. Bono pendiente de aprobación.',approved:'Conductor de prueba aprobado.',suspended:'Cuenta suspendida.',rejected:'Solicitud rechazada.'})[s.application]||'Requiere aprobación del operador.'
  if(fixed==='driver'&&['driver','trip'].includes(document.body.dataset.screen))account(open?'trip':'driver')
+ document.body.classList.toggle('inRide',!!open&&s.status!=='requested')
+ if(open&&s.status!=='requested'&&document.body.dataset.screen!=='trip')account('trip')
+ if(!open&&prior&&s.status==='completed'){el('live').hidden=true;backHome()}
  if(open)el('ratings').replaceChildren();else await social.pending().catch(()=>{el('ratings').textContent='Actualiza para ver calificaciones pendientes.'})
 }
 
@@ -169,7 +180,7 @@ function account(view){
  el('driver').open=isDriver
  if(view==='personal'||view==='security')el(view).open=true
  window.scrollTo(0,0)
- if(document.body.classList.contains('driverHome')||view==='market')return
+ if(document.body.classList.contains('driverHome')||view==='market'||view==='trip')return
  if(view==='academy')return el('academy').scrollIntoView()
  if(token){
   const target=view==='review'?'review':view==='market'?'panel':view==='personal'?'personal':view==='driver'&&el('active').hidden&&el('panel').dataset.enabled==='true'?'checkOffers':view==='driver'&&!el('onboard').hidden?'onboard':view==='security'?'security':!el('active').hidden?'active':'name'
@@ -207,7 +218,14 @@ async function openAccount(){
  el('panel').hidden=true
  userId=session.user.id
  const tester=await renderAccount(driving)
- if(tester){await update();exchange.start()}
+ if(tester){await update()
+  if(fixed==='driver'&&el('panel').dataset.enabled==='true'){
+   const login=await api('/rest/v1/rpc/moto_market',{op:'driver_login',data:{}})
+   if(login.allowed===false){reset();await auth.signOut({scope:'local'});return}
+  }
+  exchange.start()
+  if(fixed==='driver'&&el('active').hidden&&el('panel').dataset.enabled==='true')await driverPage.welcome().catch(()=>{})
+ }
  if(!tester)el('active').hidden=true
  const route=syncCity(userId)
  if(route&&sessionStorage.getItem('returnToOrder')&&!driving&&el('newPassword').hidden)return orderRoute(...route)
@@ -227,7 +245,13 @@ for(const [form,task] of Object.entries({
 
  accept:()=>update('accept','','',el('ride').value.trim())
 }))el(form).onsubmit=e=>{e.preventDefault();run(task)}
-document.querySelectorAll('[data-action]').forEach(btn=>btn.onclick=()=>run(()=>update(btn.dataset.action,el('passcode').value)))
+document.querySelectorAll('[data-action]').forEach(btn=>btn.onclick=()=>run(async()=>{
+ if(btn.dataset.action==='start'){
+  await api('/rest/v1/rpc/moto_market',{op:'depart',data:{ride:trip}})
+  return update()
+ }
+ return update(btn.dataset.action)
+}))
 auth.onAuthStateChange((event,session)=>{
  if(event==='SIGNED_OUT'){reset();sessionStorage.removeItem('returnToOrder');sessionStorage.removeItem('city-draft');sessionStorage.removeItem('mode');location.replace(location.pathname)}
  if(event==='PASSWORD_RECOVERY'){el('newPassword').hidden=false;account('security')}
