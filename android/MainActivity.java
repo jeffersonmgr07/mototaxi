@@ -130,7 +130,7 @@ public final class MainActivity extends Activity {
   @JavascriptInterface public boolean canLock(){return android.os.Build.VERSION.SDK_INT>=30 && getSystemService(BiometricManager.class).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG|BiometricManager.Authenticators.DEVICE_CREDENTIAL)==BiometricManager.BIOMETRIC_SUCCESS;}
   @JavascriptInterface public void toggle(){runOnUiThread(()->authenticate(true));}
   @JavascriptInterface public void checkout(String link){
-   if(!"driver".equals(role())||link==null||!link.matches("https://sandbox[.]mercadopago[.]com[.]pe/checkout/v1/redirect[?]pref_id=[a-zA-Z0-9_-]+"))return;
+   if(!"driver".equals(role())||link==null||!link.matches("https://www[.]mercadopago[.]com[.]pe/checkout/v1/redirect[?]pref_id=[a-zA-Z0-9_-]+"))return;
    runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(link)));}catch(android.content.ActivityNotFoundException ignored){}});
   }
   @JavascriptInterface public void browse(String link){
@@ -187,7 +187,7 @@ public final class MainActivity extends Activity {
    }
   });
   WebSettings s=web.getSettings();
-  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.9.6 (app.motodriver.lat)");
+  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.9.7 (app.motodriver.lat)");
   s.setJavaScriptEnabled(true);
   s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false);

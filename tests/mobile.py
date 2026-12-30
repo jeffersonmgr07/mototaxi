@@ -160,7 +160,7 @@ with sync_playwright() as p:
     return route.fulfill(json={'id':'fake','email':'test@example.invalid','identities':[]},headers=headers)
    if '/auth/v1/token' in req.url:
     calls.append('password')
-    return route.fulfill(status=400,json={'code':'invalid_credentials','message':'Invalid login credentials'},headers=headers)
+    return route.fulfill(status=400,json={'error_code':'invalid_credentials','message':'Invalid login credentials'},headers=headers)
    route.abort()
   t.route('https://**',mock)
   t.goto('http://127.0.0.1:%d/piloto.html?role=%s'%(srv.server_port,role))
