@@ -40,5 +40,13 @@ try {
  await db.exec(readFileSync("supabase/postgis/20261230130000_experience.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261230143000_checkout_tracking.sql","utf8"))
  console.log((await db.exec(readFileSync('tests/journey.sql','utf8'))).flatMap(r=>r.rows))
+ await db.exec("select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false)")
+ const approval=readFileSync('tests/files.mock.sql','utf8').replace("assert public.mototaxi('view')->>'available'='1000';",`
+ assert public.moto_market('claim')->>'credited'='1000';
+ assert public.mototaxi('view')->>'available'='1000';
+ perform set_config('request.jwt.claim.sub',a,true);
+ perform public.moto_fleet('unit','{"plate":"ABC123","model":"Torito","seats":3,"enabled":true,"approved_areas":[],"blocked_areas":[]}');
+ `)
+ console.log('Final approval and fleet', (await db.exec(approval)).flatMap(r=>r.rows))
  console.log((await db.exec(readFileSync("tests/group-live.sql","utf8"))).flatMap(r=>r.rows))
 } catch(e){console.error(e.message,e.where,e.position);process.exitCode=1} finally {await db.close()}
