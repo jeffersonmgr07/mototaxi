@@ -163,7 +163,18 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
      put(info,'small','Solo simulación. No transfieras dinero.')
      d.dataset.key=key;d.showModal()
     })).className='alt'
-    button(card,'Compartir mi viaje',async e=>{
+    const actions=put(card,'div','');actions.className='pairBtns'
+    button(actions,'Seguridad',()=>{
+     const d=$('contactDialog'),info=$('contactInfo')
+     info.replaceChildren()
+     put(info,'h2','Seguridad del viaje')
+     put(info,'b',(t.model||'Mototaxi')+' · '+t.plate)
+     put(info,'p','Antes de subir, verifica la placa y el nombre del conductor. Comparte el viaje con alguien de confianza.')
+     if(window.Vault?.dialPolice)button(info,'Marcar 105',()=>window.Vault.dialPolice())
+     else put(info,'a','Marcar 105').href='tel:105'
+     d.dataset.key=key;d.showModal()
+    }).className='alt'
+    button(actions,'Compartir mi viaje',async e=>{
      const text='Moto Driver · '+t.plate+' · '+address(t.pickup)+' → '+address(t.destination)
      if(window.Vault?.shareTrip)return window.Vault.shareTrip(text)
      try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);e.target.textContent='Viaje copiado'}}catch{}
@@ -335,7 +346,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
  const seen=new Set()
  function metrics(f){
   const part=(label,d)=>label+' · '+(d==null?'Por calcular':(d*1.3).toFixed(1)+' km · '+Math.max(1,Math.ceil(d*1.3*4))+' min')
-  return part('Al recojo',f.pickup_km)+'\n'+part('Viaje',f.trip_km)
+  return part('Al recojo ≈',f.pickup_km)+'\n'+part('Viaje ≈',f.trip_km)
  }
  const drafts=new Map(),dismissed=new Set()
  let subscribed=false,feedKey='',maps=[]
@@ -346,9 +357,11 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   if(stale()&&app==='driver'&&navigator.geolocation)locationFix=await new Promise(resolve=>navigator.geolocation.getCurrentPosition(resolve,()=>resolve(null),{enableHighAccuracy:true,maximumAge:45000,timeout:9000}))
   if(stamp!==epoch||!subscribed)return
   if(stale()&&app==='driver'){
+   $('availability').textContent='Sin ubicación · Esperando GPS'
    feed.classList.remove('incoming');feedKey='';feed.textContent='Activa el GPS preciso para recibir solicitudes a 5 km.'
    return
   }
+  if(app==='driver')availability(true)
   const rows=await rpc('requests',stale()?{}:{near:true,lat:locationFix.coords.latitude,lon:locationFix.coords.longitude})
   if(stamp!==epoch)return
   if(!subscribed)return
@@ -362,7 +375,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   const fresh=visible.filter(f=>!f.mine&&!seen.has(f.id))
   for(const f of fresh){
    seen.add(f.id)
-   window.Vault?.alertTrip?.('request:'+f.id,'Nueva solicitud · '+money(f.offer),metrics(f))
+   window.Vault?.alertTrip?.('request:'+f.id,'Nueva solicitud · '+money(f.offer),(f.from_label||'Recojo')+' → '+(f.to_label||'Llegada')+' · '+metrics(f))
   }
   if(fresh.length)feed.classList.add('incoming')
   if(!visible.some(f=>!f.mine))feed.classList.remove('incoming')
@@ -389,10 +402,13 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
  }
  $('checkOffers').onclick=()=>run(async()=>{
   if(!subscribed){
+   if(app==='driver'&&window.Vault?.listen&&!confirm('Recibirás solicitudes a 5 km. Mientras estés en línea, Moto Driver usará tu ubicación incluso con la pantalla bloqueada. Pulsa Desconectarme para detenerlo. ¿Conectarte?'))return
    availability(true)
-   try{await inbox();await listen(true)}catch(e){availability(false);throw e}
+   try{await inbox();await listen(true)}catch(e){window.Vault?.stopAlerts?.();availability(false);throw e}
   }else {
-   await rpc('offline');window.Vault?.stopAlerts?.();seen.clear();feed.classList.remove('incoming');availability(false);locationFix=null;feed.replaceChildren();feedKey='';dismissed.clear();for(const m of maps)m.remove();maps=[]}
+   window.Vault?.stopAlerts?.();seen.clear();feed.classList.remove('incoming');availability(false);locationFix=null;feed.replaceChildren();feedKey='';dismissed.clear();for(const m of maps)m.remove();maps=[]
+   try{await rpc('offline')}catch{return 'Sin conexión. Los avisos se detuvieron, pero tus ofertas pueden seguir vigentes hasta vencer.'}
+  }
  })
  async function poll(){
   if(document.hidden||loading||$('panel').hidden)return
@@ -410,7 +426,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    }
    if(stamp!==epoch)return
    if(app==='passenger'&&rows.length)await listen(false)
-   for(const t of rows)if(!t.me)window.Vault?.alertTrip?.('ride:'+t.ride+':'+t.status,({accepted:'Tu conductor está en camino',arrived:'Tu conductor llegó al recojo',started:'Viaje iniciado'})[t.status]||'Viaje actualizado','Unidad '+t.plate)
+   for(const t of rows)if(t.me&&t.status==='accepted')window.Vault?.alertTrip?.('ride:'+t.ride+':accepted','Servicio confirmado','Dirígete al punto de recojo');else if(!t.me)window.Vault?.alertTrip?.('ride:'+t.ride+':'+t.status,({accepted:'Tu conductor está en camino',arrived:'Tu conductor llegó al recojo',started:'Viaje iniciado'})[t.status]||'Viaje actualizado','Unidad '+t.plate)
    await track(rows)
    if(!rows.length){
     if(subscribed&&$('driver').open&&!$('driver').hidden){await inbox(false);if(subscribed)await listen(true)}
@@ -431,7 +447,10 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   if(document.hidden){if($('contactDialog').open)$('contactDialog').close();if(watch!==null){stop();$('gpsNote').textContent='GPS pausado. Vuelve a activarlo.'}}
   else if(timer)poll()
  })
- return {reset,start:()=>{clearInterval(ticker);ticker=setInterval(tick,1000);clearInterval(timer);poll();timer=setInterval(()=>{if(document.body.classList.contains('accountView'))poll()},5000)},
+ return {reset,start:()=>{
+  if(app==='driver'&&window.Vault?.listening?.())availability(true)
+  if(app)window.Vault?.askAlerts?.()
+  clearInterval(ticker);ticker=setInterval(tick,1000);clearInterval(timer);poll();timer=setInterval(()=>{if(document.body.classList.contains('accountView'))poll()},5000)},
  async plan(pickup,destination,riders){
   const data={pickup,destination,riders},s=await rpc('preview',data)
   const box=$('proposal');box.replaceChildren();box.hidden=false
@@ -447,7 +466,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
 
   button(box,'Buscar conductores',()=>run(async()=>{
    if(riders>3&&!confirm('Se necesitan al menos '+Math.ceil(riders/3)+' vehículos. ¿Buscar propuestas para todo el grupo?'))return
-   await rpc('post',{...data,price:get()});box.hidden=true;await poll();window.scrollTo(0,0)
+   await rpc('post',{...data,price:get()});if(app==='passenger')await listen(false);box.hidden=true;await poll();window.scrollTo(0,0)
   }))
   button(box,'Cancelar solicitud',()=>{box.hidden=true;removePreview();$('goMap').onclick?.()}).className='alt'
   window.scrollTo(0,0)

@@ -1,0 +1,122 @@
+package pe.mototaxi.test;
+
+import android.app.*;
+import android.content.*;
+import android.os.*;
+import android.location.*;
+import java.io.*;
+import java.net.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.json.*;
+
+// Explicitly started by the rider search or the driver's online switch.
+// No credential or position is persisted. Android owns sound, DND and vibration.
+public final class DispatchAlerts extends Service implements LocationListener {
+ static volatile boolean running,visible;
+ static volatile String token;
+ private static final Set<String> sent=new LinkedHashSet<>();
+ private String key;
+ private boolean driver;
+ private volatile Location fix;
+ private volatile boolean stopped;
+ private LocationManager manager;
+ private final ScheduledExecutorService jobs=Executors.newSingleThreadScheduledExecutor();
+ public IBinder onBind(Intent i){return null;}
+ private static PendingIntent open(Context c){
+  return PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
+ }
+ static synchronized void alert(Context c,String id,String title,String body){
+  if(sent.contains(id)||id.length()>120)return;
+  NotificationManager nm=c.getSystemService(NotificationManager.class);
+  if(!nm.areNotificationsEnabled())return;
+  NotificationChannel ch=new NotificationChannel("rides94","Solicitudes y viajes",NotificationManager.IMPORTANCE_HIGH);
+  ch.enableVibration(true);
+  nm.createNotificationChannel(ch);
+  Notification n=new Notification.Builder(c,"rides94").setSmallIcon(android.R.drawable.ic_dialog_info)
+   .setContentTitle(title).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body))
+   .setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_EVENT)
+   .setContentIntent(open(c)).setAutoCancel(true).setTimeoutAfter(60000).build();
+  try{nm.notify(id,94,n);sent.add(id);if(sent.size()>300)sent.remove(sent.iterator().next());}catch(SecurityException ignored){}
+ }
+ public int onStartCommand(Intent i,int flags,int startId){
+  if(i==null){stopSelf();return START_NOT_STICKY;}
+  token=i.getStringExtra("jwt");key=i.getStringExtra("key");
+  if(running)return START_NOT_STICKY;
+  driver=getPackageName().endsWith("driver");
+  NotificationManager nm=getSystemService(NotificationManager.class);
+  nm.createNotificationChannel(new NotificationChannel("connected","Estado de conexión",NotificationManager.IMPORTANCE_LOW));
+  Notification n=new Notification.Builder(this,"connected").setSmallIcon(android.R.drawable.ic_menu_mylocation)
+   .setContentTitle(driver?"Moto Driver · En línea":"Moto Driver · Viaje activo")
+   .setContentText(driver?"GPS activo para solicitudes a 5 km · Toca para abrir":"Buscando novedades de tu viaje")
+   .setContentIntent(open(this)).setOngoing(true).build();
+  try{
+   startForeground(94,n);
+   if(driver){
+    manager=getSystemService(LocationManager.class);
+    for(String provider:new String[]{"gps","network"})if(manager.isProviderEnabled(provider))manager.requestLocationUpdates(provider,15000,0,this);
+   }
+   running=true;
+   jobs.scheduleWithFixedDelay(this::check,1,6,TimeUnit.SECONDS);
+  }catch(RuntimeException e){stopSelf();}
+  return START_NOT_STICKY;
+ }
+ public void onLocationChanged(Location l){if(l.hasAccuracy()&&l.getAccuracy()<=150)fix=l;}
+ public void onProviderDisabled(String p){}
+ public void onProviderEnabled(String p){}
+ public void onStatusChanged(String p,int s,Bundle b){}
+ private String rpc(String op,JSONObject data)throws Exception{
+  HttpURLConnection c=(HttpURLConnection)new URL("https://efoymqtsceiouueiezxa.supabase.co/rest/v1/rpc/moto_market").openConnection();
+  try{
+   c.setRequestMethod("POST");c.setInstanceFollowRedirects(false);c.setDoOutput(true);c.setConnectTimeout(7000);c.setReadTimeout(7000);
+   c.setRequestProperty("apikey",key);c.setRequestProperty("Authorization","Bearer "+token);c.setRequestProperty("Content-Type","application/json");
+   try(OutputStream out=c.getOutputStream()){out.write(new JSONObject().put("op",op).put("data",data).toString().getBytes("UTF-8"));}
+   if(c.getResponseCode()==401||c.getResponseCode()==403){stopSelf();throw new IOException();}
+   try(Scanner in=new Scanner(c.getInputStream(),"UTF-8")){return in.useDelimiter("\\A").next();}
+  }finally{c.disconnect();}
+ }
+ private String price(int cents){return String.format(Locale.US,"S/ %.2f",cents/100.0);}
+ private String leg(double km){return String.format(Locale.US,"%.1f km · %d min",km*1.3,Math.max(1,(int)Math.ceil(km*5.2)));}
+ private void check(){
+  if(visible||stopped)return;
+  try{
+   JSONArray rides=new JSONArray(rpc("tracking",new JSONObject()));
+   if(stopped)return;
+   boolean active=false;
+   for(int j=0;j<rides.length();j++){
+    JSONObject r=rides.getJSONObject(j);
+    if(r.optBoolean("me")!=driver)continue;
+    active=true;
+    String status=r.getString("status");
+    String msg=driver?"Servicio confirmado":("arrived".equals(status)?"Tu conductor llegó al recojo":"started".equals(status)?"Viaje iniciado":"Tu conductor está en camino");
+    alert(this,"ride:"+r.getString("ride")+":"+status,msg,"Unidad "+r.optString("plate"));
+   }
+   if(active)return;
+   if(driver){
+    Location l=fix;
+    if(l==null||SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos()>90000000000L)return;
+    JSONArray rows=new JSONArray(rpc("requests",new JSONObject().put("near",true).put("lat",l.getLatitude()).put("lon",l.getLongitude())));
+    for(int j=0;!stopped&&j<rows.length();j++){
+     JSONObject r=rows.getJSONObject(j);
+     if(!r.isNull("mine"))continue;
+     alert(this,"request:"+r.getString("id"),"Nueva solicitud · "+price(r.getInt("offer")),
+       r.optString("from_label","Recojo")+" → "+r.optString("to_label","Destino")+"\nAl recojo ≈ "+leg(r.getDouble("pickup_km"))+"\nViaje ≈ "+leg(r.getDouble("trip_km")));
+    }
+   }else{
+    JSONObject s=new JSONObject(rpc("options",new JSONObject()));
+    if(!s.has("id")||java.time.Instant.parse(s.getString("expires")).isBefore(java.time.Instant.now())){stopSelf();return;}
+    JSONArray bids=s.getJSONArray("bids");
+    for(int j=0;!stopped&&j<bids.length();j++){
+     JSONObject b=bids.getJSONObject(j);
+     alert(this,"bid:"+b.getString("id"),"Nueva oferta · "+price(b.getInt("price")),"Toca para revisar la propuesta");
+    }
+   }
+  }catch(Exception ignored){/* Retry on the next poll after a network interruption. */}
+ }
+ @Override public void onTimeout(int startId,int type){stopSelf();}
+ @Override public void onDestroy(){
+  stopped=true;running=false;token=null;jobs.shutdownNow();
+  if(manager!=null)manager.removeUpdates(this);
+  super.onDestroy();
+ }
+}

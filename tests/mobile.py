@@ -43,7 +43,10 @@ window.driverDemo=()=>{m.reset();document.body.dataset.screen='driver';document.
  t.goto('http://127.0.0.1:%d/'%srv.server_port)
  for i,sel in enumerate(['#proposal','#board','#live','#feed']):
   t.locator(sel).wait_for()
-  if i==3:t.locator('#feed article').wait_for();t.locator('#feed').scroll_into_view_if_needed()
+  if i==3:
+   t.locator('#feed article').wait_for();t.locator('#feed').scroll_into_view_if_needed()
+   t.locator('#feed .riderBar button').last.click()
+   assert '3.50' in t.locator('#feed output').inner_text()
   print(sel,t.locator(sel).inner_text()[:180])
   assert '-12.' not in t.locator(sel).inner_text()
   t.screenshot(path='/tmp/state%d.png'%i)

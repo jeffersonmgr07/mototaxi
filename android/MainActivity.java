@@ -46,11 +46,12 @@ public final class MainActivity extends Activity {
  }
  @Override protected void onNewIntent(Intent next){super.onNewIntent(next);redirect=next.getData();}
  @Override protected void onStop(){
+  DispatchAlerts.visible=false;
   if(vault.locked()){needsUnlock=true;web.setVisibility(View.INVISIBLE);web.onPause();}
   super.onStop();
  }
  @Override protected void onResume(){
-  super.onResume();
+  super.onResume();DispatchAlerts.visible=true;
   if(!prompting){if(needsUnlock&&vault.locked())authenticate(false);else display();}
  }
  private void authenticate(boolean toggle){
@@ -68,7 +69,40 @@ public final class MainActivity extends Activity {
     @Override public void onAuthenticationError(int code,CharSequence reason){prompting=false;if(!toggle||needsUnlock)finish();}
    });
  }
+ private boolean askedAlerts=false;
  public class Vault {
+  @JavascriptInterface public void dialPolice(){
+   runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:105")));}catch(android.content.ActivityNotFoundException ignored){}});
+  }
+  @JavascriptInterface public void askAlerts(){
+   runOnUiThread(()->{
+    if(!askedAlerts&&android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
+     askedAlerts=true;requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},39);
+    }
+   });
+  }
+  @JavascriptInterface public boolean listening(){return DispatchAlerts.running;}
+  @JavascriptInterface public void shareTrip(String text){
+   if(text!=null&&text.length()<500)runOnUiThread(()->startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Compartir mi viaje")));
+  }
+  @JavascriptInterface public void alertTrip(String id,String title,String body){
+   DispatchAlerts.alert(MainActivity.this,id,title,body);
+  }
+  @JavascriptInterface public void stopAlerts(){stopService(new Intent(MainActivity.this,DispatchAlerts.class));}
+  @JavascriptInterface public void listen(String jwt,String key){
+   if(jwt==null||jwt.isEmpty())return;
+   if(DispatchAlerts.running){DispatchAlerts.token=jwt;return;}
+   runOnUiThread(()->{
+    if(!DispatchAlerts.visible)return;
+    if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
+     if(!askedAlerts){askedAlerts=true;requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},39);}
+     return;
+    }
+    if("driver".equals(role())&&checkSelfPermission("android.permission.ACCESS_FINE_LOCATION")!=0)return;
+    try{startForegroundService(new Intent(MainActivity.this,DispatchAlerts.class).putExtra("jwt",jwt).putExtra("key",key));}
+    catch(RuntimeException ex){android.widget.Toast.makeText(MainActivity.this,"No se pudieron activar los avisos en segundo plano",android.widget.Toast.LENGTH_LONG).show();}
+   });
+  }
   @JavascriptInterface public void stopGps(){stopService(new Intent(MainActivity.this,TripGps.class));}
   @JavascriptInterface public String currentGps(){return TripGps.active;}
   @JavascriptInterface public boolean startGps(String ride,String jwt,String key){
@@ -151,7 +185,7 @@ public final class MainActivity extends Activity {
    }
   });
   WebSettings s=web.getSettings();
-  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.9.3 (app.motodriver.lat)");
+  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.9.4 (app.motodriver.lat)");
   s.setJavaScriptEnabled(true);
   s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false);
