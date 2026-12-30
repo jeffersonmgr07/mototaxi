@@ -50,7 +50,7 @@ export function workspace(api,run,refresh,money,address,labels,uid){
     }
     return
    }
-   const rules=await rpc('bonuses'),key='mp-test:'+uid()
+   const rules=await rpc('bonuses'),key='mp-live:'+uid()
    content.textContent='Ingresa el monto que deseas recargar'
    put('small','(El monto mínimo es de S/ 10.00)',content)
    for(const rule of rules)put('p','Recarga desde '+money(rule.minimum)+' y recibe '+rule.percent+' % más',content).className='fareTag'
@@ -67,18 +67,21 @@ export function workspace(api,run,refresh,money,address,labels,uid){
    const note=put('p','');note.role='status'
    pay.onclick=()=>task(async()=>{
     if(!amount.reportValidity())return
-    const result=await api('/functions/v1/recarga',{cents:cents()})
+    if(localStorage.getItem(key)&&!confirm('Hay una recarga anterior. Verifícala antes de repetir el pago. ¿Crear otra recarga?'))return
+    if(!confirm('Vas a pagar '+money(cents())+' con dinero real para recargar tu saldo. ¿Abrir Mercado Pago?'))return
+    const result=await api('/functions/v1/recarga-live',{cents:cents(),confirm:true})
+    if(result.restricted)return note.textContent='Se requiere un expediente aprobado y una unidad habilitada fuera del piloto.'
     if(!result.url)return note.textContent='Recargas aún no habilitadas.'
     const url=new URL(result.url)
-    if(url.origin!=='https://sandbox.mercadopago.com.pe'||url.pathname!=='/checkout/v1/redirect')throw Error()
+    if(url.origin!=='https://www.mercadopago.com.pe'||url.pathname!=='/checkout/v1/redirect')throw Error()
     localStorage.setItem(key,result.ref);check.hidden=false
     if(window.Vault)window.Vault.checkout(url.href)
     else location.assign(url.href)
    })
    check.onclick=()=>task(async()=>{
-    const result=await api('/functions/v1/recarga',{ref:localStorage.getItem(key)})
+    const result=await api('/functions/v1/recarga-live',{ref:localStorage.getItem(key)})
     if(!result.paid)return note.textContent='Todavía no hay un pago aprobado.'
-    localStorage.removeItem(key);check.hidden=true;note.textContent='Recarga de ensayo acreditada.'
+    localStorage.removeItem(key);check.hidden=true;note.textContent='Recarga acreditada.'
     await refresh()
    })
   })

@@ -60,7 +60,10 @@ begin
  assert public.moto_market('options')->'bids'->0->>'minutes'='4';
  perform public.moto_market('confirm',jsonb_build_object('id',s,'bids',array[b]));
  r:=public.moto_market('tracking')->0->>'ride';
+ assert not (public.moto_market('details',jsonb_build_object('ride',r))?'phone');
+ perform public.moto_market('profile','{"first":"Test","last":"User","phone":"+51900000111","accept":true,"city":"Lima","share":true,"share_active":true}');
  perform set_config('request.jwt.claim.sub',d::text,true);
+ assert public.moto_market('details',jsonb_build_object('ride',r))->>'phone'='+51900000111';
  assert public.moto_market('send',jsonb_build_object('ride',r,'body','Hola'))->0->>'mine'='true';
  perform public.mototaxi('arrive',r);
  perform set_config('request.jwt.claim.sub',p::text,true);
@@ -71,6 +74,7 @@ begin
  begin perform public.moto_market('depart',jsonb_build_object('ride',r));raise exception 'ACL';exception when insufficient_privilege then null;end;
  perform set_config('request.jwt.claim.sub',d::text,true);
  perform public.moto_market('depart',jsonb_build_object('ride',r));
+ assert public.moto_market('details',jsonb_build_object('ride',r))->>'phone'='+51900000111';
  perform public.mototaxi('finish',r);
  begin perform public.moto_market('chat',jsonb_build_object('ride',r));raise exception 'ACL';exception when insufficient_privilege then null;end;
  perform public.moto_market('profile','{"first":"Demo","last":"Driver","phone":"+14155552671","country":"US","gender":"N","accept":true,"city":"Lima"}');

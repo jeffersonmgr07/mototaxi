@@ -143,3 +143,39 @@ window.fetch=async(url,opts)=>{
    print('OK',role,signed)
    t.close()
  b.close()
+# Exercise the bundled auth UI without sending an email or writing to hosted Auth.
+with sync_playwright() as p:
+ b=p.chromium.launch(channel='chrome')
+ for role in ['driver','passenger']:
+  t=b.new_page(viewport={'width':390,'height':844})
+  t.set_default_timeout(7000)
+  calls=[]
+  def mock(route):
+   req=route.request
+   headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':req.headers.get('access-control-request-headers','*'),'Access-Control-Allow-Methods':'GET,POST,OPTIONS'}
+   if req.method=='OPTIONS':return route.fulfill(status=204,headers=headers)
+   if '/auth/v1/settings' in req.url:return route.fulfill(json={},headers=headers)
+   if '/auth/v1/signup' in req.url:
+    calls.append('signup')
+    return route.fulfill(json={'id':'fake','email':'test@example.invalid','identities':[]},headers=headers)
+   if '/auth/v1/token' in req.url:
+    calls.append('password')
+    return route.fulfill(status=400,json={'code':'invalid_credentials','message':'Invalid login credentials'},headers=headers)
+   route.abort()
+  t.route('https://**',mock)
+  t.goto('http://127.0.0.1:%d/piloto.html?role=%s'%(srv.server_port,role))
+  t.locator('#changeLogin').click()
+  assert t.locator('#country').input_value()=='PE'
+  t.locator('#email').fill('test@example.invalid')
+  t.locator('#password').fill('Only-For-Local-Mock')
+  t.locator('#repeatPassword').fill('Only-For-Local-Mock')
+  t.locator('#signButton').click()
+  t.get_by_text('Confirma la cuenta',exact=False).wait_for()
+  t.locator('#changeLogin').click()
+  t.locator('#password').fill('Only-For-Local-Mock')
+  t.locator('#signButton').click()
+  t.get_by_text('Revisa el correo y la contraseña.',exact=False).wait_for()
+  assert calls==['signup','password']
+  print('Registration and wrong password OK (mock)',role)
+  t.close()
+ b.close()

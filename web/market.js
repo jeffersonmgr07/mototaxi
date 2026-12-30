@@ -92,7 +92,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   },()=>{note.textContent='Revisa el permiso y la señal GPS.'},{enableHighAccuracy:true,maximumAge:3000,timeout:15000})
  }
  const detailCache=new Map(),readIds=new Map()
- let autoGps='',chatVersion=0
+ let autoGps='',chatVersion=0,expandedRide=''
  function chat(t,key){
   const d=$('contactDialog'),info=$('contactInfo'),version=++chatVersion
   info.replaceChildren();d.dataset.key=key
@@ -145,7 +145,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   if(ride&&!rows.some(t=>t.ride===ride&&t.me))stop()
   live.hidden=!rows.length
   for(const id of detailCache.keys())if(!rows.some(t=>t.ride===id))detailCache.delete(id)
-  if(!rows.length){autoGps='';signature='';$('units').replaceChildren();if(pins)pins.clearLayers();return}
+  if(!rows.length){expandedRide='';autoGps='';signature='';$('units').replaceChildren();if(pins)pins.clearLayers();return}
   if(!map){
    map=L.map('tripMap')
    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map)
@@ -153,7 +153,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   }
   await Promise.all(rows.map(async t=>{
    const old=detailCache.get(t.ride)
-   if(old?.status===t.status&&Date.now()-old.at<30000)return
+   if(old?.status===t.status&&Date.now()-old.at<10000)return
    const p=await rpc('details',{ride:t.ride}).catch(()=>null)
    if(epoch===stamp)detailCache.set(t.ride,{status:t.status,at:p?Date.now():0,p:p||{}})
   }))
@@ -174,6 +174,12 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   dot(from,'Recojo',svg('user'));dot(to,'Destino',svg('flag'))
   const box=$('units');box.replaceChildren()
   $('gps').hidden=true
+  const group=rows.length>1&&rows.every(t=>!t.me)
+  if(group){
+   rows.sort((a,b)=>a.plate.localeCompare(b.plate))
+   put(box,'h2',rows.length+' unidades activas · '+money(rows.reduce((n,t)=>n+t.fare,0)))
+   put(box,'p','Reparte a los pasajeros según las plazas. Espera a la última unidad antes de salir y acuerden partir juntos. Al llegar al destino, paga a cada conductor su tarifa por separado.').className='groupNote'
+  }
   for(const t of rows){
    const p=detailCache.get(t.ride).p,started=t.status==='started',arrived=t.status==='arrived'
    const card=put(box,'article',''),target=started?to:from
@@ -217,7 +223,17 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
      if(t.me)window.Vault?.alertTrip?.('way:'+t.ride,'Tu pasajero ya está saliendo','Recibió tu aviso de llegada')
     }else if(!t.me)button(card,'Ya voy',()=>run(async()=>{await rpc('on_way',{ride:t.ride});await poll()}))
    }
-   const row=put(card,'div','');row.className='people'
+   const panel=group?put(card,'details',''):card
+   if(group){
+    panel.open=expandedRide===t.ride
+    const heading=put(panel,'summary',(p.name||t.name||'Conductor')+' · '+t.riders+(t.riders===1?' plaza':' plazas')+' · '+money(t.fare)+(t.last_message&&t.last_message!==readIds.get(t.ride)?' · Mensaje nuevo':'')+' · Contacto y pago')
+    heading.onclick=e=>{
+     e.preventDefault()
+     expandedRide=panel.open?'':t.ride
+     for(const other of box.querySelectorAll('details'))other.open=other===panel&&!!expandedRide
+    }
+   }
+   const row=put(panel,'div','');row.className='people'
    const person=put(row,'div','')
    const name=p.name||(!t.me&&t.name)||(t.me?'Pasajero':'Conductor')
    if(p.avatar?.startsWith('data:image/jpeg;base64,'))put(person,'img','').src=p.avatar
@@ -230,14 +246,15 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
     const d=$('contactDialog'),info=$('contactInfo')
     info.replaceChildren();put(info,'h2',name)
     if(p.phone){
+     if(p.phone_pending)put(info,'small','Número declarado por el usuario, pendiente de verificación.')
      put(info,'a','Llamada normal · '+p.phone).href='tel:'+p.phone
      put(info,'a','Abrir WhatsApp para llamar').href='https://wa.me/'+p.phone.slice(1)
-    }else put(info,'p','Número no compartido. Usa Mensaje para comunicarte durante el viaje.')
+    }else put(info,'p',p.phone_pending?'La otra persona debe actualizar su permiso de contacto en Mi perfil. Puedes usar Mensaje.':'Número no compartido. Puedes usar Mensaje.')
     d.dataset.key=key;d.showModal()
    })
    call.insertAdjacentHTML('afterbegin',svg('phone'))
    if(!t.me){
-    const pay=put(card,'div','');pay.className='payment'
+    const pay=put(panel,'div','');pay.className='payment'
     put(pay,'b','Pagar al conductor '+money(t.fare))
     for(const k of ['Yape','Plin']){
      const number=p[k.toLowerCase()]
@@ -247,7 +264,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
     }
     if(!p.yape&&!p.plin)put(pay,'small','Consulta la forma de pago con tu conductor.')
     put(pay,'small','Ensayo sin transferencias reales')
-    const actions=put(card,'div','');actions.className='pairBtns'
+    const actions=put(panel,'div','');actions.className='pairBtns'
     button(actions,'Seguridad',()=>{
      const d=$('contactDialog'),info=$('contactInfo')
      info.replaceChildren()
@@ -260,10 +277,20 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
      else put(info,'a','Marcar 105').href='tel:105'
      d.dataset.key=key;d.showModal()
     }).className='alt'
+    if(p.sharing)button(panel,'Dejar de compartir ubicación',()=>run(async()=>{
+     await rpc('unshare',{ride:t.ride});detailCache.delete(t.ride);await poll()
+    })).className='alt'
     button(actions,'Compartir mi viaje',async e=>{
-     const text='Estoy viajando con Moto Driver en una mototaxi'+(p.color?' de color '+p.color:'')+', placa '+t.plate+'. Desde '+address(t.pickup)+' hasta '+address(t.destination)+'.'+(pos?' Ubicación de la unidad a las '+new Date(t.fix.seen).toLocaleTimeString('es-PE')+' https://maps.google.com/?q='+pos.join(','):'')
+     if(!confirm('Quien reciba el enlace podrá seguir esta mototaxi durante el viaje por hasta 3 horas. Puedes desactivar el enlace en cualquier momento.'))return
+     let token
+     try{
+      token=(await rpc('share',{ride:t.ride})).token
+      if(!token)throw Error()
+      detailCache.delete(t.ride)
+     }catch{e.target.textContent='Reintentar compartir';return}
+     const text='Estoy viajando con Moto Driver en una mototaxi'+(p.color?' de color '+p.color:'')+', placa '+t.plate+'. Desde '+address(t.pickup)+' hasta '+address(t.destination)+'. Sigue la unidad aquí https://app.motodriver.lat/seguir.html#'+token
      if(window.Vault?.shareTrip)return window.Vault.shareTrip(text)
-     try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);e.target.textContent='Viaje copiado'}}catch{}
+     try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);e.target.textContent='Viaje copiado'}}catch(err){if(err.name!=='AbortError')prompt('Copia el mensaje para compartirlo',text)}
     }).className='alt'
    }
   }
