@@ -22,7 +22,7 @@ begin
  set local role authenticated;
  perform set_config('request.jwt.claim.sub',p::text,true);
  j:='{"pickup":"A (-12.23000, -76.86000)","destination":"B (-12.24000, -76.85000)","riders":4,"price":300}';
- assert public.moto_market('preview',j)->>'high'='450';
+ assert public.moto_market('preview',j)->>'low'='240';
  s:=public.moto_market('publish',j)->>'id';
  j:=jsonb_build_object('id',s,'price',350);
  perform set_config('request.jwt.claim.sub',d::text,true);

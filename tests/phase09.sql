@@ -15,8 +15,23 @@ begin
  set local role authenticated;
  begin perform moto.enroll(p);raise exception 'ACL';exception when insufficient_privilege then null;end;
  perform set_config('request.jwt.claim.sub',p::text,true);
+ begin
+  perform public.moto_market('post','{"pickup":"A (-12.23000, -76.86000)","destination":"B (-12.24000, -76.85000)","riders":1,"price":230}');
+  raise exception 'minimum';
+ exception when raise_exception then if sqlerrm<>'Oferta fuera de rango' then raise;end if;end;
+ s:=public.moto_market('post','{"pickup":"A (-12.23000, -76.86000)","destination":"B (-12.24000, -76.85000)","riders":1,"price":240}')->>'id';
+ perform public.moto_market('raise',jsonb_build_object('id',s,'price',370));
+ perform set_config('request.jwt.claim.sub',d::text,true);
+ begin perform public.moto_market('bid',jsonb_build_object('id',s,'price',400));raise exception 'step';
+ exception when raise_exception then if sqlerrm<>'Oferta fuera de rango' then raise;end if;end;
+ perform public.moto_market('bid',jsonb_build_object('id',s,'price',420));
+ perform set_config('request.jwt.claim.sub',p::text,true);
+ perform public.moto_market('raise',jsonb_build_object('id',s,'price',2000));
+ perform public.moto_market('cancel_search',jsonb_build_object('id',s,'reason','route'));
  s:=public.moto_market('post','{"pickup":"A (-12.23000, -76.86000)","destination":"B (-12.24000, -76.85000)","riders":1,"price":300}')->>'id';
  perform set_config('request.jwt.claim.sub',d::text,true);
+ assert jsonb_array_length(public.moto_market('requests','{"near":true,"lat":-12.23,"lon":-76.86}'))=1;
+ assert public.moto_market('requests','{"near":true,"lat":-12.30,"lon":-76.86}')='[]'::jsonb;
  assert public.moto_market('requests')->0->>'from_label'='A';
  begin perform public.moto_market('raise',jsonb_build_object('id',s,'price',350));raise exception 'owner';exception when insufficient_privilege then null;end;
  perform public.moto_market('bid',jsonb_build_object('id',s,'price',300));

@@ -136,7 +136,7 @@ export function city({account,request,history,native,quote,plan}){
    map.invalidateSize({pan:false});layer.clearLayers()
    const [a,b]=preview,dy=b[0]-a[0],dx=b[1]-a[1]
    const curve=Array.from({length:33},(_,i)=>{const t=i/32,h=.55*t*(1-t);return [a[0]+dy*t-dx*h,a[1]+dx*t+dy*h]})
-   L.polyline(curve,{color:'#183929',weight:5,dashArray:'9 6',interactive:false}).addTo(layer)
+   L.polyline(curve,{color:'#41662d',weight:5,interactive:false}).addTo(layer)
    ;[a,b].forEach(([lat,lng],i)=>marker({lat,lng,name:i?'Llegada':'Recojo'},i?'to':'from'))
    map.fitBounds(curve,{paddingTopLeft:[50,62],paddingBottomRight:[65,28],maxZoom:17,animate:false});return
   }

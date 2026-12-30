@@ -22,6 +22,7 @@ try {
  await db.exec(readFileSync("supabase/postgis/20261229140000_phase09.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261229193000_negotiation.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261229213000_driver_workspace.sql","utf8"))
+ await db.exec(readFileSync("supabase/postgis/20261229230000_dispatch.sql","utf8"))
  const script=readFileSync("tests/phase09.sql","utf8")
  const runs=Number(process.env.MOTO_CYCLES||1),times=[]
  if(!Number.isInteger(runs)||runs<1||runs>1000)throw Error("MOTO_CYCLES 1–1000")

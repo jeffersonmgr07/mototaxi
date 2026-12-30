@@ -47,7 +47,13 @@ window.driverDemo=()=>{m.reset();document.body.dataset.screen='driver';document.
   print(sel,t.locator(sel).inner_text()[:180])
   assert '-12.' not in t.locator(sel).inner_text()
   t.screenshot(path='/tmp/state%d.png'%i)
-  if i==0:assert t.locator('#map .pin').count()==2
+  if i==0:
+   assert t.locator('#map .pin').count()==2
+   assert t.locator('#map .leaflet-overlay-pane svg').bounding_box()['width']>100
+   assert 'Máximo' not in t.locator('#proposal').inner_text()
+   t.locator('#proposal .riderBar button').last.click()
+   assert '3.10' in t.locator('#proposal output').inner_text()
+   t.locator('#proposal .riderBar button').first.click()
   if i==0:t.get_by_text('Buscar conductores',exact=True).click()
   if i==1:
    t.locator('#board').get_by_text('Cancelar solicitud',exact=True).click()
@@ -72,7 +78,7 @@ with sync_playwright() as p:
    t=b.new_page(viewport={'width':390,'height':844})
    t.set_default_timeout(6000)
    errors=[];t.on('pageerror',lambda e:errors.append(str(e)))
-   t.add_init_script("window.Vault={role:()=>'%s'};window.signed=%s"%(role,str(signed).lower()))
+   t.add_init_script("Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:cb=>cb({timestamp:Date.now(),coords:{latitude:-12.23,longitude:-76.86,accuracy:10}})}});window.Vault={role:()=>'%s'};window.signed=%s"%(role,str(signed).lower()))
    t.route('https://**',lambda r:r.abort())
    t.route('**/session.js',lambda r:r.fulfill(content_type='application/javascript',body="""
 export const native=true,checked=x=>x,callback='',options={},settings={},call=()=>{},bindProfile=()=>{},doLogin=()=>{}

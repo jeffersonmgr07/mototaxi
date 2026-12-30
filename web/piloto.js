@@ -40,6 +40,10 @@ let watch=null
 const exchange=market(api,run,()=>update(),async ride=>{
  const session=checked(await auth.getSession()).session
  return !!session&&window.Vault.startGps(ride,session.access_token,apikey)
+},async driver=>{
+ if(!window.Vault?.listen||document.hidden)return
+ const session=checked(await auth.getSession()).session
+ if(session&&driver===(fixed==='driver'))window.Vault.listen(session.access_token,apikey)
 })
 function reset(){
  document.body.classList.add('signedOut','accountView')
@@ -57,10 +61,10 @@ async function run(task){
  if(busy)return
  busy=true
  el('msg').textContent='Conectando…'
- document.querySelectorAll('button').forEach(b=>b.disabled=true)
+ document.querySelectorAll('button:not(:disabled)').forEach(b=>{b.dataset.busy='1';b.disabled=true})
  try{el('msg').textContent=await task()||''}
  catch(e){el('msg').textContent=e.name==='Error'?e.message:'Sin respuesta. Comprueba el estado antes de repetir la operación.'}
- finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+ finally{busy=false;document.querySelectorAll('button[data-busy]').forEach(b=>{b.disabled=false;delete b.dataset.busy})}
 }
 const labels={requested:'Buscando conductor',accepted:'Viaje aceptado',arrived:'Conductor en el punto de recojo',started:'En camino',completed:'Viaje terminado',cancelled:'Viaje cancelado'}
 async function update(action='view',a='',b='',id=trip){

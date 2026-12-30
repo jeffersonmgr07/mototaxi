@@ -2,7 +2,7 @@
 body{margin:0;background:white;color:var(--ink);font:16px/1.4 system-ui,-apple-system,sans-serif}
 button,input{font:inherit}button{margin:0;font-weight:650;color:white;background:var(--ink);min-height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:10px}
 button:active{transform:scale(.985)}button:focus-visible,a:focus-visible,input:focus{outline:3px solid #20b978;outline-offset:1px}
-svg{width:23px;height:23px;flex:none}small,p{color:#606d66;font-weight:450}small{font-size:14px}
+:where(svg:not(.leaflet-zoom-animated)){width:23px;height:23px;flex:none}small,p{color:#606d66;font-weight:450}small{font-size:14px}
 button.plain{background:none;color:var(--green);width:auto;white-space:nowrap}
 body:not(.accountView)>header,body:not(.accountView)>main,.accountView #city{display:none}
 header{position:sticky;top:0;background:white;z-index:3;padding:8px;border-bottom:1px solid var(--line)}
@@ -249,3 +249,30 @@ body[data-app=driver]:not(.driverHome):not([data-screen=trip]) #panel,body[data-
 #panel #board .bidCard{color:#122118}
 #panel #board .pairBtns button[data-bid]:not(.alt){background:linear-gradient(to right,#c5f39f var(--remaining),#94b67b var(--remaining));color:#152412}
 #panel .automatic input{accent-color:#18764c}
+
+/* Negociación y seguimiento */
+.booking main:before,#panel #proposal:before,#panel #board:before{display:none}
+.booking main #panel :is(#proposal,#board:not(.hasOffers)){padding-top:0}
+#panel .bidCard .clockline{grid-template-columns:auto 1fr auto;align-items:center;gap:8px}
+#panel .clockline .fareTag{justify-self:start;font-size:12px;line-height:1.2;padding:5px 8px}
+#panel .bidCard .clockline>b{text-align:right;font-size:14px}
+#panel .riderBar button:disabled{opacity:.35}
+#panel #board label.automatic{justify-content:space-between;background:#f3f5ef;border-radius:18px;font-size:16px;font-weight:550}
+#board label.automatic input{appearance:none;order:2;width:48px;height:28px;background:#c7cdc6;border-radius:20px;padding:3px;border:0}
+#board label.automatic input:before{display:block;content:"";height:22px;width:22px;border-radius:50%;background:white;transition:transform .15s}
+#board label.automatic input:checked{background:#496c2d}
+#board label.automatic input:checked:before{transform:translateX(20px)}
+body.accountView[data-screen=market] #panel #board.hasOffers:not([hidden]),body.driverHome #panel #feed.incoming{position:fixed;inset:0;margin:0;padding:18px max(14px,calc(50vw - 255px)) 38px;overflow-y:auto;overscroll-behavior:contain;background:#0d160ed1;z-index:4000}
+body:has(#board.hasOffers:not([hidden])).booking,body.driverHome:has(#feed.incoming){overflow:hidden}
+#panel #feed .returnFeed{display:block;width:auto;margin:0 0 14px;padding:10px 18px;border-radius:25px}
+#panel .metricsTrip{white-space:pre-line;border-left:4px solid #628343;padding-left:12px;margin:14px 0;font-size:15px;font-weight:600;line-height:1.7}
+#panel #feed .miniMap{height:clamp(142px,22dvh,205px);border-radius:16px}
+#panel .bidCard .stops{margin:8px 0;padding:10px 12px;border:0;box-shadow:none}
+#panel #units article{background:white;box-shadow:0 5px 25px #0e2f1512;border-radius:20px}
+.rideHead{display:flex;align-items:center;gap:12px;margin:10px 0 16px}
+.rideHead img{width:48px}.rideHead small{display:block}
+.rideHead strong{background:#e9ede6;border-radius:7px;padding:5px 10px;margin-left:auto}
+#panel #units article .alt:last-child{color:#993227}
+#panel #board.hasOffers>.clockline h2{color:white}
+#panel #board.hasOffers .pairBtns button[data-bid]:not(.alt){color:#102610;background:linear-gradient(to right,#c5ef9d var(--remaining),#90b171 var(--remaining))}
+@media(max-width:370px){#panel .bidCard .clockline strong{font-size:21px}#panel .clockline .fareTag{font-size:11px}}
