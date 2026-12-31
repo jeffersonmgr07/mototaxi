@@ -27,3 +27,24 @@ begin
  end loop;
 end$$;
 rollback;
+begin;
+do $$
+declare u uuid:=gen_random_uuid();a uuid:=gen_random_uuid();b uuid:=gen_random_uuid();proof text:=repeat('1',64);
+begin
+ assert not has_function_privilege('authenticated','public.moto_phone_code(uuid,uuid,text,text,text)','execute');
+ insert into auth.users(id,email,email_confirmed_at) values(u,'otp@example.invalid',now());
+ insert into moto.contacts(id,given_name,surname,phone) values(u,'Test','Phone','+51910012640');
+ assert public.moto_phone_code(u,a,'send','sms',proof)?'phone';
+ assert public.moto_phone_code(u,b,'send','sms',proof)='{}';
+ for n in 1..5 loop assert public.moto_phone_code(u,a,'check',null,repeat('2',64))='{}';end loop;
+ assert public.moto_phone_code(u,a,'check',null,proof)='{}';
+ update moto.phone_attempts set created_at=now()-interval '61 seconds' where owner_id=u;
+ assert public.moto_phone_code(u,b,'send','whatsapp',proof)?'phone';
+ update moto.phone_attempts set created_at=now()-interval '5 minutes' where owner_id=u;
+ assert public.moto_phone_code(u,b,'check',null,proof)='{}';
+ b:=gen_random_uuid();
+ assert public.moto_phone_code(u,b,'send','whatsapp',proof)?'phone';
+ assert public.moto_phone_code(u,b,'check',null,proof)?'verified';
+ assert public.moto_phone_code(u,b,'check',null,proof)='{}';
+end$$;
+rollback;
