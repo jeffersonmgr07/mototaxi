@@ -8,7 +8,7 @@ begin
   perform set_config('request.jwt.claim.sub',d::text,true);
   insert into auth.users(id,email,email_confirmed_at) values(d,'mock'||i||'@example.invalid',now());
   insert into moto.contacts(id,given_name,surname,phone,verification,method,verified_at) values(d,'Test','Group','+5190000012'||i,'verified','manual',now());
-  insert into moto.preferences(id,city,share) values(d,'Lima',true);
+  insert into moto.preferences(id,city,share,yape,plin) values(d,'Lima',true,'911111111','922222222');
   perform moto.enroll(d);
   if d=p then continue;end if;
   insert into moto.drivers(id,plate) values(d,'ABC00'||i);
@@ -36,6 +36,8 @@ begin
  foreach n in array array[5,8,6] loop
   perform set_config('request.jwt.claim.sub',p::text,true);
   s:=public.moto_market('post',jsonb_build_object('pickup','A (-12.23000, -76.86000)','destination','B (-12.24000, -76.85000)','riders',n,'price',300))->>'id';
+  perform public.moto_market('auto_offer',jsonb_build_object('id',s,'enabled',true,'price',300));
+  assert public.moto_market('options')->>'automatic'='true';
   foreach d in array drivers[1:(n+2)/3] loop
    perform set_config('request.jwt.claim.sub',d::text,true);
    assert jsonb_array_length(public.moto_market('requests','{"near":true,"expand":true,"lat":-12.23,"lon":-76.86}'))=1;
@@ -91,6 +93,9 @@ begin
   for v in select * from jsonb_array_elements(rows) loop
    k:=v->>'ride';
    assert public.moto_market('details',v)?'phone';
+   assert not public.moto_market('details',v)?'yape';
+   assert not public.moto_service('contact',v)?'plin';
+   assert (v->>'unit_no')::integer>=1;
    old:=public.moto_market('share',v)->>'token';
    perform public.moto_market('unshare',v);
    assert public.moto_follow(old)='{}'::jsonb;
@@ -101,7 +106,13 @@ begin
    assert public.moto_follow(link)->'fix'->>'lat' is not null;
    perform public.mototaxi('arrive',k);
    perform public.moto_market('depart',v);
+   perform set_config('request.jwt.claim.sub',p::text,true);
+   assert public.moto_market('details',v)->>'yape'='911111111';
+   perform set_config('request.jwt.claim.sub',drivers[right(v->>'plate',1)::int]::text,true);
    perform public.mototaxi('finish',k);
+   assert public.moto_market('rating_info',v)->>'name'='Test';
+   assert not public.moto_market('rating_info',v)?'phone';
+   assert (public.moto_market('income','{"period":"today"}')->>'count')::int>=1;
    perform public.moto_market('report',jsonb_build_object('ride',k,'kind','found','category','Objeto','description','Llaves'));
    assert jsonb_array_length(public.moto_market('history'))>0;
    assert public.moto_follow(link)='{}'::jsonb;

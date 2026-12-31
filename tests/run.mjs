@@ -45,6 +45,9 @@ try {
  await db.exec(readFileSync("supabase/postgis/20261230193000_support.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261231070000_continuity.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261231090000_topup.sql","utf8"))
+ await db.exec(readFileSync("supabase/postgis/20261231090500_pilot_checkout.sql","utf8"))
+ await db.exec(readFileSync("supabase/postgis/20261231091000_block2.sql","utf8"))
+ await db.exec(readFileSync("tests/block2.sql","utf8"))
  console.log((await db.exec(readFileSync('tests/journey.sql','utf8'))).flatMap(r=>r.rows))
  await db.exec("select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false)")
  const approval=readFileSync('tests/files.mock.sql','utf8').replace("assert public.mototaxi('view')->>'available'='1000';",`
