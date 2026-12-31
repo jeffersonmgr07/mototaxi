@@ -107,6 +107,16 @@ begin
    assert public.moto_follow(link)='{}'::jsonb;
    perform set_config('request.jwt.claim.sub',p::text,true);
    assert public.moto_market('recover',v)='{}'::jsonb;
+   perform set_config('request.jwt.claim.sub',drivers[right(v->>'plate',1)::int]::text,true);
+   perform public.moto_market('recover_opt','{"allow":true}');
+   perform set_config('request.jwt.claim.sub',p::text,true);
+   assert public.moto_market('recover',v)?'phone';
+   perform set_config('request.jwt.claim.sub',drivers[right(v->>'plate',1)::int]::text,true);
+   perform public.moto_market('recover_opt','{"allow":false}');
+   perform set_config('request.jwt.claim.sub',p::text,true);
+   assert public.moto_market('recover',v)='{}'::jsonb;
+   perform public.moto_market('report',jsonb_build_object('ride',k,'kind','lost','category','Objeto','description','Llaves'));
+   begin perform public.moto_market('report',jsonb_build_object('ride',k,'kind','found','category','Objeto','description','Llaves'));raise exception 'wrong role';exception when insufficient_privilege then null;end;
    assert public.moto_market('rating_info',v)#>>'{unit,plate}'=v->>'plate';
    assert jsonb_array_length(public.moto_market('notices'))>0;
    perform public.moto_market('report',jsonb_build_object('ride',k,'kind','incident','category','Otros','description','Prueba'));

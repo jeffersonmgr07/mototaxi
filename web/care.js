@@ -176,7 +176,12 @@ export function operations(rpc,api,url){
     add(card,'h3',[type,t.category,t.state||t.status].filter(Boolean).join(' · '))
     add(card,'small','Registro '+t.id)
     if(op==='groups'){
-     add(card,'p',t.people+' pasajeros')
+     const units=(t.units||[]).filter(r=>r.status!=='cancelled')
+     const total=units.reduce((n,r)=>n+r.fare,0)
+     const missing=Math.max(0,t.people-units.reduce((n,r)=>n+(r.seats||0),0))
+     add(card,'p',t.people+' pasajeros · '+units.length+' unidades confirmadas · Mínimo requerido '+Math.ceil(t.people/3))
+     add(card,'b','Total confirmado S/ '+(total/100).toFixed(2))
+     if(missing)add(card,'p',missing+' pasajeros sin plaza confirmada')
      for(const r of t.units||[]){
       add(card,'p',[r.unit?.plate,r.status,r.seats+' pasajeros','S/ '+(r.fare/100).toFixed(2)].join(' · '))
       add(card,'small','Conductor '+r.driver+' · Servicio '+r.ride)
@@ -195,6 +200,8 @@ export function operations(rpc,api,url){
      add(card,'p','Conductor '+t.driver+' · Pasajero '+t.passenger+' · Reportó '+(t.author===t.driver?'conductor':'pasajero'))
     }else{
      add(card,'p','Conductor '+t.driver+' · Placa actual al solicitar '+t.prior.plate)
+     const prior=t.prior.vehicle
+     if(prior)add(card,'p',[prior.brand,prior.model,prior.color].filter(Boolean).join(' · '))
      if(t.proposal){
       add(card,'p',[t.proposal.plate,...Object.values(t.proposal.vehicle)].join(' · '))
       for(const [k,title] of Object.entries(documents)){

@@ -5,6 +5,8 @@ alter table moto.replacements enable row level security;
 revoke all on moto.replacements from public,anon,authenticated;
 create table moto.presence(driver uuid primary key references moto.drivers on delete cascade,
  lat numeric,lon numeric,seen_at timestamptz,viewing uuid references moto.searches on delete set null, viewed_at timestamptz);
+create index presence_age on moto.presence(seen_at);
+create index viewing_search on moto.presence(viewing) where viewing is not null;
 alter table moto.presence enable row level security;
 revoke all on moto.presence from public,anon,authenticated;
 alter table moto.options_v2 add column refresh_sec integer not null default 20 check(refresh_sec between 10 and 300);
@@ -12,10 +14,10 @@ create or replace function moto.care(op text,data jsonb) returns jsonb language 
 declare u uuid:=auth.uid();r moto.rides;v jsonb;f moto.filesets;c moto.replacements;k text;path text;
  st text:=data->>'state';note text:=btrim(data->>'note');item jsonb;recent interval;
 begin
- if op not in ('my_data','addresses','emergency','recover_opt','my_history','rating_info','recover','report','notices','income_rows',
+ if op not in ('my_data','addresses','emergency','recover_opt','my_history','rating_info','recover','report','notices',
  'options','presence','nearby','offline','history','cases','resolve','groups','cancel_stats','changes','change_request','change_submit','change_review','my_vehicle') then return moto.group_api(op,data);end if;
  if u is null or not moto.confirmed() then raise insufficient_privilege;end if;
- if op in ('my_vehicle','change_request','change_submit') and not moto.driver_access(false) then raise insufficient_privilege;end if;
+ if op in ('my_vehicle','change_request','change_submit','recover_opt') and not moto.driver_access(false) then raise insufficient_privilege;end if;
  if op in ('cases','resolve','groups','cancel_stats','changes','change_review') and not moto.reviewer() then raise insufficient_privilege;end if;
  select o.recent into recent from moto.options_v2 o;
  if op in ('my_data','addresses','emergency','recover_opt') then
@@ -49,7 +51,7 @@ begin
   end if;
   return v;
  elsif op='offline' then
-  delete from moto.presence where driver=u;return moto.group_api(op,data);
+  v:=moto.group_api(op,data);delete from moto.presence where driver=u;return v;
  elsif op='presence' then
   if not moto.driver_access(false) or not exists(select from moto.drivers where id=u and state='approved') then raise insufficient_privilege;end if;
   if data->>'viewing' is not null then
@@ -57,6 +59,7 @@ begin
    if not exists(select from jsonb_array_elements(v) i where i->>'id'=data->>'viewing' and i->>'mine' is null) then raise insufficient_privilege;end if;
   end if;
   if ((data->>'lat')::numeric between -90 and 90 and (data->>'lon')::numeric between -180 and 180 and (data->>'age')::int between 0 and 60000) is not true then raise insufficient_privilege;end if;
+  delete from moto.presence where seen_at<now()-interval '10 minutes';
   insert into moto.presence as p values(u,round((data->>'lat')::numeric,3),round((data->>'lon')::numeric,3),
    now()-(data->>'age')::int*interval '1 millisecond',(data->>'viewing')::uuid,now())
    on conflict(driver) do update set lat=excluded.lat,lon=excluded.lon,seen_at=excluded.seen_at,viewing=excluded.viewing,viewed_at=excluded.viewed_at;
@@ -72,10 +75,9 @@ begin
    and ((p.lat-(data->>'lat')::numeric)*111)^2+((p.lon-(data->>'lon')::numeric)*109)^2<=o.radius^2
    and not exists(select from moto.rides x where x.driver=p.driver and x.status in ('accepted','arrived','started'))
    limit 60)t),'[]')) from moto.options_v2 o);
- elsif op in ('my_history','income_rows') then
-  if op='income_rows' and not moto.driver_access(false) then raise insufficient_privilege;end if;
+ elsif op='my_history' then
   return coalesce((select jsonb_agg(t) from (select id,pickup,destination,fare,status,driver is not null as assigned,created_at,updated_at,updated_at>now()-recent as recent_trip
-   from moto.rides where case when op='my_history' then passenger=u else driver=u and status='completed' end order by created_at desc,id limit 30 offset greatest(0,(data->>'offset')::int))t),'[]');
+   from moto.rides where passenger=u order by created_at desc,id limit 30 offset greatest(0,(data->>'offset')::int))t),'[]');
  elsif op in ('rating_info','recover','report') then
   select * into strict r from moto.rides where id=(data->>'ride')::uuid and u in(passenger,driver) and driver is not null and status in ('completed','cancelled');
   if op='report' then

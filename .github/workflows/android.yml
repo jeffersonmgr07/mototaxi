@@ -25,7 +25,7 @@ jobs:
       - name: Compilar ensayo 0.9.9 con identificadores separados
         if: github.event_name == 'push'
         run: CHECK_ONLY=yes bash android/build.sh
-      - name: Conservar ensayos privados para validación
+      - name: Conservar compilaciones para validación
         if: github.event_name == 'push' && github.ref == 'refs/heads/motodriver/mejoras-27-integracion'
         uses: actions/upload-artifact@v4
         with:

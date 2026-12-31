@@ -187,12 +187,13 @@ function account(view){
  el('accessInfo').hidden=view!=='access'
  document.body.dataset.screen=view
  document.body.classList.add('accountView')
- const isDriver=native?window.Vault.role()==='driver':view==='driver'
+ const isDriver=native?window.Vault.role()==='driver':view==='driver'||(driving&&['personal','security','academy','trip'].includes(view))
  role(isDriver)
  el('onboard').hidden=!isDriver||!el('consent').checked||el('panel').dataset.enabled==='true'
  el('driver').open=isDriver
  if(view==='security'&&token)loadSafety()
  if(view==='review'&&!el('review').hidden)operations(rpc,api,url)
+ if(view==='personal'&&token)profileMode()
  if(view==='personal'&&isDriver&&token)vehicle(rpc,api,()=>userId,moto).catch(()=>el('vehicleCard').textContent='Unidad no disponible. Vuelve a abrir tu perfil.')
  if(view==='personal'||view==='security')el(view).open=true
  window.scrollTo(0,0)
@@ -241,6 +242,7 @@ function profileMode(){
  edit.querySelector('button').onclick=()=>{lock(details,false);el('mobile').focus()}
  payment.onclick=()=>{lock(['yape','plin'],false);el('yape').focus()}
  el('defaultMoto').innerHTML=driver?moto():''
+ if(!driver)el('vehicleCard').replaceChildren()
 }
 async function single(op){
  if(!token)return false

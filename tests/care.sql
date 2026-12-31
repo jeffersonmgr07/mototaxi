@@ -9,11 +9,14 @@
  perform public.moto_market('presence','{"lat":-12.2022,"lon":-76.85,"age":100}');
  perform public.moto_market('nearby','{"lat":-12.2,"lon":-76.85}');
  perform public.moto_market('offline');
+ begin perform public.moto_market('change_submit');raise exception 'sin permiso';exception when no_data_found then null;end;
  perform public.moto_market('change_request');
+ begin perform public.moto_market('change_request');raise exception 'solicitud duplicada';exception when unique_violation then null;end;
  assert public.moto_market('my_vehicle')->>'change'='Solicitada';
  perform set_config('request.jwt.claim.sub',a,true);
  assert public.moto_market('my_data')#>>'{emergency,name}'='Prueba';
  j:=public.moto_market('changes')->0;
+ begin perform public.moto_market('change_review',jsonb_build_object('id',j->>'id','state','Aprobada','note','Sin expediente'));raise exception 'prematura';exception when insufficient_privilege then null;end;
  perform public.moto_market('change_review',jsonb_build_object('id',j->>'id','state','Autorizada','note','Revisado'));
  perform set_config('request.jwt.claim.sub',u::text,true);
  foreach k in array array['vehicle','permit','insurance'] loop

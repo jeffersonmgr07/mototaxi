@@ -4,6 +4,7 @@ export function arc(a,b){
  return Array.from({length:65},(_,i)=>{const t=i/64,h=.09*Math.sin(Math.PI*t);return [a[0]+dy*t-dx*h,a[1]+dx*t+dy*h]})
 }
 const icons={
+ whatsapp:'M4 17a9 9 0 1 1 3 3l-5 2zM8 7l2 3-1 1q1 3 4 4l1-1 3 1q0 3-3 3Q6 15 6 9q0-2 2-2z',
  flag:'M5 22V3h14l-3 5 3 5H5',message:'M3 4h18v13H9l-6 4zM8 9h8M8 13h5',phone:'M4 3h5l1 5-3 2q2 5 7 7l2-3 5 1v5Q5 23 4 3z',
  menu:'M3 5h18M3 12h18M3 19h18',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
  pin:'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',

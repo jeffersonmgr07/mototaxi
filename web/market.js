@@ -247,7 +247,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
     const d=$('contactDialog'),info=$('contactInfo')
     info.replaceChildren();put(info,'h2',name)
     if(p.phone){
-     const wa=put(info,'a','WhatsApp');wa.href='https://wa.me/'+p.phone.slice(1);wa.insertAdjacentHTML('afterbegin',svg('message'))
+     const wa=put(info,'a','Llamada por WhatsApp');wa.href='https://wa.me/'+p.phone.slice(1);wa.insertAdjacentHTML('afterbegin',svg('whatsapp'))
      const tel=put(info,'a','Llamada telefónica');tel.href='tel:'+p.phone;tel.insertAdjacentHTML('afterbegin',svg('phone'))
     }else put(info,'p',p.phone_pending?'La otra persona debe actualizar su permiso de contacto en Mi perfil. Puedes usar Mensaje.':'Número no compartido. Puedes usar Mensaje.')
     d.dataset.key=key;d.showModal()
