@@ -240,6 +240,7 @@ window.fetch=async(url,opts)=>{
     t.get_by_role('button',name='🇨🇱 Chile +56').click()
     assert t.locator('#mobile').input_value()=='900000001'
     assert t.locator('#country').input_value()=='CL'
+    t.get_by_placeholder('Buscar país o prefijo').wait_for(state='detached')
     t.locator('#country').press('Enter')
     t.get_by_placeholder('Buscar país o prefijo').press('Escape')
     assert t.locator('#country').input_value()=='CL'
