@@ -1,3 +1,4 @@
+import {report} from './care.js'
 import {ask} from './city.js'
 export function workspace(api,run,refresh,money,address,labels,uid){
  const rpc=(op,data={})=>api('/rest/v1/rpc/moto_market',{op,data})
@@ -19,6 +20,7 @@ export function workspace(api,run,refresh,money,address,labels,uid){
   const close=put('button','×',bar);close.className='roundX';close.setAttribute('aria-label','Cerrar')
   close.onclick=()=>{modal.close();if(view!=='topUp')document.getElementById('goMap').click()}
   put('h2',({passengerHistory:'Historial de viajes',history:'Historial de servicios',earnings:'Mis ingresos',topUp:'Recargar saldo'})[view],bar)
+  bar.append(close)
   const content=put('div','Cargando…')
   modal.showModal()
   const task=fn=>run(async()=>{
@@ -30,7 +32,7 @@ export function workspace(api,run,refresh,money,address,labels,uid){
     let offset=0
     const more=put('button','Ver más')
     async function page(){
-     const rows=passenger?(await api('/rest/v1/rpc/moto_my_trips',{})).slice(offset,offset+30):await rpc('history',{offset})
+     const rows=await rpc(passenger?'my_history':'history',{offset})
      if(!offset)content.textContent=rows.length?'':'Todavía no tienes servicios.'
      for(const t of rows){
       const row=put('article','',content)
@@ -38,6 +40,11 @@ export function workspace(api,run,refresh,money,address,labels,uid){
       put('b',(labels[t.status]||t.status)+' · '+money(t.fare),row)
       if(!passenger&&t.status==='completed')put('small','Comisión '+money(t.fee)+' · Neto '+money(t.fare-t.fee),row)
       for(const [icon,stop] of [['●',t.pickup],['⚑',t.destination]])put('div',icon+'  '+address(stop),row).className='stopLine'
+      if(t.assigned!==false&&['completed','cancelled'].includes(t.status)){
+       const action=(title,kind)=>{const b=put('button',title,row);b.className='alt';b.onclick=()=>report(rpc,t,passenger,kind)}
+       if(t.status==='completed')action(passenger?'Olvidé un objeto':'Objeto encontrado',passenger?'lost':'found')
+       action('Reportar incidente','incident')
+      }
      }
      offset+=rows.length;more.hidden=rows.length<30
     }

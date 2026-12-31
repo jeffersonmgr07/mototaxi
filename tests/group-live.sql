@@ -44,6 +44,9 @@ begin
    end loop;
    perform set_config('request.jwt.claim.sub',p::text,true);
    assert public.moto_market('options')->>'viewers'='1';
+   v:=public.moto_market('nearby','{"lat":-12.23,"lon":-76.86}');
+   assert jsonb_array_length(v->'vehicles')>0;
+   assert not exists(select from jsonb_array_elements(v->'vehicles') e where e-array['lat','lon','color','remaining']<>'{}'::jsonb);
    perform set_config('request.jwt.claim.sub',d::text,true);
    perform public.moto_market('bid',jsonb_build_object('id',s,'price',300));
   end loop;
@@ -65,6 +68,7 @@ begin
    end if;
   end loop;
   rows:=public.moto_market('tracking');
+  if n=5 then assert public.moto_market('nearby','{"lat":-12.23,"lon":-76.86}')->'vehicles'='[]'::jsonb;end if;
   assert jsonb_array_length(rows)=(n+2)/3;
   assert (select sum((j->>'riders')::int) from jsonb_array_elements(rows) j)=n;
   if n=6 then

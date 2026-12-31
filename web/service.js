@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id)
 function put(parent,tag,text,cls=''){
  const item=document.createElement(tag);item.textContent=text;item.className=cls;parent.append(item);return item
 }
-export function community(api,run,home){
+export function community(api,run,home,icon){
  const rpc=(op,data={})=>api('/rest/v1/rpc/moto_service',{op,data})
  const box=$('peer'),reviews=$('ratings')
  let generation=0
@@ -26,7 +26,19 @@ export function community(api,run,home){
    const close=put(dialog,'button','×','closeReview');close.setAttribute('aria-label','Omitir valoración');close.onclick=dismiss
    const form=put(dialog,'form','')
    const title=put(form,'h2',t.passenger?'Califica al conductor':'Califica al pasajero')
-   put(form,'small',t.destination.split(' (')[0])
+   const summary=put(form,'div','')
+   if(t.passenger)put(summary,'small','Tu última carrera fue a:')
+   put(summary,'b',t.destination.split(' (')[0])
+   if(t.passenger){
+    put(summary,'strong','Datos del conductor')
+    api('/rest/v1/rpc/moto_market',{op:'rating_info',data:{ride:t.id}}).then(info=>{
+     if(!info)return
+     const photo=put(summary,'span','','driverFace')
+     if(info.avatar?.startsWith('data:image/jpeg;base64,'))put(photo,'img','').src=info.avatar
+     else if(icon)photo.innerHTML=icon(info.unit?.color)
+     put(summary,'span',[info.name||'Conductor','Mototaxi',info.unit?.model,info.unit?.plate].filter(Boolean).join(' · '))
+    }).catch(()=>put(summary,'small','Datos no disponibles.'))
+   }
    let stars=0
    const bar=put(form,'div','','stars'),tags=put(form,'div','','chips'),note=put(form,'textarea','')
    note.hidden=true;note.maxLength=350;note.placeholder='Comentario opcional'

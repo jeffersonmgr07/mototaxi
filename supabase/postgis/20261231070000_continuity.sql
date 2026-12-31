@@ -15,6 +15,7 @@ begin
  if op not in ('my_data','addresses','emergency','recover_opt','my_history','rating_info','recover','report','notices','income_rows',
  'options','presence','nearby','offline','history','cases','resolve','groups','cancel_stats','changes','change_request','change_submit','change_review','my_vehicle') then return moto.group_api(op,data);end if;
  if u is null or not moto.confirmed() then raise insufficient_privilege;end if;
+ if op in ('my_vehicle','change_request','change_submit') and not moto.driver_access(false) then raise insufficient_privilege;end if;
  if op in ('cases','resolve','groups','cancel_stats','changes','change_review') and not moto.reviewer() then raise insufficient_privilege;end if;
  select o.recent into recent from moto.options_v2 o;
  if op in ('my_data','addresses','emergency','recover_opt') then
@@ -48,9 +49,9 @@ begin
   end if;
   return v;
  elsif op='offline' then
-  delete from moto.presence where driver=u;return '{}';
+  delete from moto.presence where driver=u;return moto.group_api(op,data);
  elsif op='presence' then
-  if not moto.driver_access(false) then raise insufficient_privilege;end if;
+  if not moto.driver_access(false) or not exists(select from moto.drivers where id=u and state='approved') then raise insufficient_privilege;end if;
   if data->>'viewing' is not null then
    v:=moto.group_api('requests',data);
    if not exists(select from jsonb_array_elements(v) i where i->>'id'=data->>'viewing' and i->>'mine' is null) then raise insufficient_privilege;end if;
@@ -65,7 +66,7 @@ begin
   return (select jsonb_build_object('refresh',o.refresh_sec,'vehicles',coalesce((select jsonb_agg(t) from (
    select p.lat,p.lon,fs.vehicle->>'color' as color,extract(epoch from (p.seen_at+o.ttl-now())) as remaining
    from moto.presence p join moto.units a on a.driver=p.driver and a.enabled
-   join moto.drivers z on z.id=p.driver and z.state='approved' and z.valid_until>=(now() at time zone 'America/Lima')::date
+   join moto.contacts ct on ct.id=p.driver and ct.state='active' join moto.drivers z on z.id=p.driver and z.plate=a.plate and z.state='approved' and z.valid_until>=(now() at time zone 'America/Lima')::date
    join moto.filesets fs on fs.id=p.driver and fs.state='approved' and fs.plate=a.plate
    where p.driver<>u and p.seen_at>now()-o.ttl
    and ((p.lat-(data->>'lat')::numeric)*111)^2+((p.lon-(data->>'lon')::numeric)*109)^2<=o.radius^2
@@ -73,7 +74,7 @@ begin
    limit 60)t),'[]')) from moto.options_v2 o);
  elsif op in ('my_history','income_rows') then
   if op='income_rows' and not moto.driver_access(false) then raise insufficient_privilege;end if;
-  return coalesce((select jsonb_agg(t) from (select id,pickup,destination,fare,fee,status,created_at,updated_at,updated_at>now()-recent as recent_trip
+  return coalesce((select jsonb_agg(t) from (select id,pickup,destination,fare,status,driver is not null as assigned,created_at,updated_at,updated_at>now()-recent as recent_trip
    from moto.rides where case when op='my_history' then passenger=u else driver=u and status='completed' end order by created_at desc,id limit 30 offset greatest(0,(data->>'offset')::int))t),'[]');
  elsif op in ('rating_info','recover','report') then
   select * into strict r from moto.rides where id=(data->>'ride')::uuid and u in(passenger,driver) and driver is not null and status in ('completed','cancelled');
@@ -101,7 +102,7 @@ begin
   if coalesce(length(note),0) not between 3 and 1000 then raise exception 'Indica el resultado de la revisión';end if;
   item:=jsonb_build_object('actor',u,'at',now(),'state',st,'note',note);
   if op='resolve' then
-   update moto.support set state=st,log=log||item where id=(data->>'id')::uuid and st in ('En revisión','Recuperado','Resuelto');
+   update moto.support set state=st,log=log||item where id=(data->>'id')::uuid and state<>'Resuelto' and (st<>'Recuperado' or kind<>'incident') and st in ('En revisión','Recuperado','Resuelto');
    if not found then raise insufficient_privilege;end if;return '{}';
   end if;
   select * into strict c from moto.replacements where id=(data->>'id')::uuid and driver<>u and state in ('Solicitada','Autorizada','En revisión') for update;
@@ -133,7 +134,7 @@ begin
  elsif op='change_submit' then
   select * into strict c from moto.replacements where driver=u and state='Autorizada' for update;
   v:=data->'vehicle';
-  if (data->>'plate' ~ '^[A-Z0-9-]{5,10}$' and data->>'plate'<>c.prior->>'plate' and v->>'year' ~ '^[0-9]{4}$') is not true then raise exception 'Revisa placa y año';end if;
+  if (data->>'plate' ~ '^[A-Z0-9-]{5,10}$' and data->>'plate'<>c.prior->>'plate' and v->>'year' ~ '^[0-9]{4}$' and (v->>'year')::int between 1900 and extract(year from now())+1) is not true then raise exception 'Revisa placa y año';end if;
   foreach k in array array['vehicle','permit','insurance'] loop
    path:=data->'docs'->>k;
    if path is null or exists(select from moto.replacements h where h.driver=u and h.proposal->'docs'->>k=path) or path=c.prior->'docs'->>k or path !~ ('^'||u||'/'||k||'/[a-f0-9-]{36}[.](jpg|png|pdf)$') or not exists(select from storage.objects where bucket_id='moto-evidence' and name=path) then raise exception 'Documento faltante';end if;
@@ -141,7 +142,7 @@ begin
   foreach k in array array['brand','model','color'] loop
    if coalesce(length(trim(v->>k)),0) not between 2 and 60 then raise exception 'Revisa la unidad';end if;
   end loop;
-  if not exists(select from moto.models where model=v->>'model' and enabled) then raise exception 'Elige un modelo registrado';end if;
+  if not exists(select from moto.models where model=v->>'model' and enabled and lower(brand)=lower(v->>'brand')) then raise exception 'Elige un modelo registrado';end if;
   update moto.replacements set proposal=jsonb_build_object('plate',data->>'plate','vehicle',jsonb_build_object('brand',v->>'brand','model',v->>'model','color',v->>'color','year',v->>'year'),
   'docs',jsonb_build_object('vehicle',data->'docs'->>'vehicle','permit',data->'docs'->>'permit','insurance',data->'docs'->>'insurance')),state='En revisión' where id=c.id;return '{}';
  end if;

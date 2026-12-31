@@ -131,11 +131,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   const timer=setInterval(()=>sync(),2500)
   d.addEventListener('close',()=>{clearInterval(timer);chatVersion++;info.replaceChildren()},{once:true})
  }
- function moto(color=''){
-  const palette={roj:'#c93532',azul:'#2969c7',verd:'#547933',amarill:'#eaae15',negr:'#313438',blanc:'#e1e3e0',naranj:'#df6524',gris:'#818789',plat:'#acb4bf',fucsia:'#d33889',morad:'#8146ac'}
-  const shade=Object.entries(palette).find(([k])=>color?.toLowerCase().includes(k))?.[1]||'#59743a'
-  return '<svg viewBox="0 0 80 80" aria-hidden="true"><path stroke="#18211a" stroke-width="11" stroke-linecap="round" d="M18 56v8m44-8v8M40 60v11"/><rect x="9" y="10" width="62" height="52" rx="16" fill="'+shade+'" stroke="#fff" stroke-width="2"/><path fill="#ffe8bb" d="M9 19Q8 4 40 4T71 19Q40 13 9 19"/><path fill="#14201f" d="M15 39l3-17Q24 15 40 25Q56 15 62 22l3 17Q40 43 15 39"/><g fill="#fff1c7"><circle cx="21" cy="50" r="5"/><circle cx="59" cy="50" r="5"/></g><path d="M30 60q10-21 20 0" fill="'+shade+'" stroke="#ffe8bb" stroke-width="3"/></svg>'
- }
+
  async function track(rows){
   const key=rows.map(t=>t.ride+t.status).sort().join(),stamp=epoch
   const background=service&&window.Vault.currentGps()
@@ -241,6 +237,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    const person=put(row,'div','')
    const name=p.name||(!t.me&&t.name)||(t.me?'Pasajero':'Conductor')
    if(p.avatar?.startsWith('data:image/jpeg;base64,'))put(person,'img','').src=p.avatar
+   else if(!t.me)put(person,'i','').innerHTML=moto(p.color)
    else put(person,'i',name[0])
    put(person,'b',name+(!t.me&&t.stars?' ★ '+t.stars:''))
    const message=button(row,'Mensaje',()=>chat(t,key))
@@ -382,7 +379,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   if(automatic&&match&&!sheet.open&&!accepting&&!document.hidden&&document.body.dataset.screen==='market'&&document.body.classList.contains('accountView')){
    run(()=>confirmBids([match]));return
   }
-  const key=JSON.stringify([s.id,s.offer,s.expires,s.passes,s.covered,s.views,!!left(s.expires),available])
+  const key=JSON.stringify([s.id,s.offer,s.expires,s.passes,s.covered,s.viewers,!!left(s.expires),available])
   if(!force&&key===rendered)return
   rendered=key;board.replaceChildren()
   board.classList.toggle('hasOffers',available.length>0&&!s.assigned)
@@ -400,6 +397,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   const heading=put(board,'div','');heading.className='clockline'
   put(heading,'h2',!left(s.expires)?'Búsqueda finalizada':available.length?'Elige tu mototaxi':'Buscando conductores')
   countdown(heading,s.expires,s.duration)
+  if(left(s.expires)&&s.viewers)put(board,'p',s.viewers===1?'Un conductor está revisando tu solicitud.':s.viewers+' conductores están revisando tu solicitud.')
   if(s.passes)put(board,'p',s.passes===1?'Un conductor rechazó tu oferta. Seguimos buscando.':s.passes+' conductores rechazaron tu oferta. Seguimos buscando.').className='chip'
   if(s.replacement_of)put(board,'p','El conductor canceló. Buscamos un reemplazo.')
   if(!available.length)itinerary(board,s.pickup,s.destination)
@@ -454,11 +452,23 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
  function tickBars(){
   for(const b of board.querySelectorAll('[data-bid]'))b.style.setProperty('--remaining',Math.min(100,left(b.dataset.bid)*100/Number(b.dataset.duration))+'%')
  }
- let locationFix=null
+ let locationFix=null,lastPing=0
+ function presence(){
+  if(!subscribed||app!=='driver'||document.hidden||!locationFix)return
+  const viewing=document.querySelector('dialog[open]')?undefined:Array.from(feed.querySelectorAll('[data-search]')).find(c=>{
+   const r=c.getBoundingClientRect()
+   return r.width&&r.top<innerHeight-60&&r.bottom>90
+  })?.dataset.search
+  const age=Date.now()-locationFix.timestamp
+  if(age>60000||Date.now()-lastPing<(viewing?6000:20000))return
+  lastPing=Date.now()
+  rpc('presence',{lat:locationFix.coords.latitude,lon:locationFix.coords.longitude,age:Math.max(0,Math.round(age)),viewing,near:true,expand:true}).catch(()=>{})
+ }
+
  function estimate(f){
   if(f.pickup_km!=null)return Math.min(180,Math.max(1,Math.ceil(f.pickup_km*5.2)))
   const c=locationFix?.coords
-  if(!c||c.accuracy>150||Date.now()-locationFix.timestamp>90000)return null
+  if(!c||c.accuracy>150||Date.now()-locationFix.timestamp>40000)return null
   const meters=L.latLng(c.latitude,c.longitude).distanceTo([f.lat,f.lon])
   return Math.min(180,Math.max(1,Math.ceil(meters*1.3/250)))
  }
@@ -479,8 +489,8 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
  async function inbox(force=true){
   const stamp=epoch
   if(!subscribed)return
-  const stale=()=>!locationFix||locationFix.coords.accuracy>150||Date.now()-locationFix.timestamp>90000
-  if(stale()&&app==='driver'&&navigator.geolocation)locationFix=await new Promise(resolve=>navigator.geolocation.getCurrentPosition(resolve,()=>resolve(null),{enableHighAccuracy:true,maximumAge:45000,timeout:9000}))
+  const stale=()=>!locationFix||locationFix.coords.accuracy>150||Date.now()-locationFix.timestamp>40000
+  if(stale()&&app==='driver'&&navigator.geolocation)locationFix=await new Promise(resolve=>navigator.geolocation.getCurrentPosition(resolve,()=>resolve(null),{enableHighAccuracy:true,maximumAge:15000,timeout:9000}))
   if(stamp!==epoch||!subscribed)return
   if(stale()&&app==='driver'){
    $('availability').textContent='Sin ubicación · Esperando GPS'
@@ -492,8 +502,8 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   if(stamp!==epoch)return
   if(!subscribed)return
   const next=JSON.stringify(rows.filter(f=>left(f.expires)>0))
-  if(!force&&next===feedKey)return
-  feedKey=next
+  if(!force&&next===feedKey){presence();return}
+  feedKey=next;queueMicrotask(presence)
   for(const m of maps)m.remove()
   maps=[]
   feed.replaceChildren()
@@ -512,7 +522,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
     seen.add(ticket(f));drafts.delete(f.id)
     window.Vault?.alertTrip?.('request:'+ticket(f),'Nueva solicitud · '+money(f.offer),(f.from_label||'Recojo')+' → '+(f.to_label||'Llegada')+' · '+metrics(f))
    }
-   const card=put(feed,'article','');card.className='bidCard'
+   const card=put(feed,'article','');card.className='bidCard';if(!f.mine&&pending(f))card.dataset.search=f.id
    const title=put(card,'div','');title.className='clockline'
    put(title,'strong',money(f.offer))
    put(title,'span',f.people+(f.people===1?' pasajero':' pasajeros')+' · Por unidad').className='fareTag'
@@ -557,6 +567,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    availability(true)
    try{await inbox();await listen(true)}catch(e){window.Vault?.stopAlerts?.();availability(false);throw e}
   }else {
+   lastPing=0
    window.Vault?.stopAlerts?.();seen.clear();feed.classList.remove('incoming');availability(false);locationFix=null;feed.replaceChildren();feedKey='';dismissed.clear();for(const m of maps)m.remove();maps=[]
    try{await rpc('offline')}catch{return 'Sin conexión. Los avisos se detuvieron, pero tus ofertas pueden seguir vigentes hasta vencer.'}
   }
@@ -634,3 +645,9 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   window.scrollTo(0,0)
  }}
 }
+
+export function moto(color=''){
+  const palette={roj:'#c93532',azul:'#2969c7',verd:'#547933',amarill:'#eaae15',negr:'#313438',blanc:'#e1e3e0',naranj:'#df6524',gris:'#818789',plat:'#acb4bf',fucsia:'#d33889',morad:'#8146ac'}
+  const shade=Object.entries(palette).find(([k])=>color?.toLowerCase().includes(k))?.[1]||'#59743a'
+  return '<svg viewBox="0 0 80 80" aria-hidden="true"><path stroke="#18211a" stroke-width="11" stroke-linecap="round" d="M18 56v8m44-8v8M40 60v11"/><rect x="9" y="10" width="62" height="52" rx="16" fill="'+shade+'" stroke="#fff" stroke-width="2"/><path fill="#ffe8bb" d="M9 19Q8 4 40 4T71 19Q40 13 9 19"/><path fill="#14201f" d="M15 39l3-17Q24 15 40 25Q56 15 62 22l3 17Q40 43 15 39"/><g fill="#fff1c7"><circle cx="21" cy="50" r="5"/><circle cx="59" cy="50" r="5"/></g><path d="M30 49q10 14 20 0" fill="'+shade+'" stroke="#ffe8bb" stroke-width="3"/><g fill="#fff"><circle cx="30" cy="33" r="3"/><circle cx="50" cy="33" r="3"/></g></svg>'
+ }

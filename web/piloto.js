@@ -1,5 +1,6 @@
+import {safety,vehicle,operations} from './care.js'
 import {workspace} from './driver.js'
-import {market} from './market.js'
+import {market,moto} from './market.js'
 import {fleet} from './fleet.js'
 import {territory} from './territory.js'
 import {community} from './service.js'
@@ -21,7 +22,9 @@ const money=n=>(n/100).toLocaleString('es-PE',{style:'currency',currency:'PEN'})
 async function api(path,body){
  const headers={apikey,'Content-Type':'application/json'}
  if(token) headers.Authorization='Bearer '+checked(await auth.getSession()).session?.access_token
- const response=await fetch(url+path,{method:body?'POST':'GET',headers,body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout?.(15000)})
+ const file=body instanceof File
+ if(file)headers['Content-Type']=body.type
+ const response=await fetch(url+path,{method:body?'POST':'GET',headers,body:file?body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout?.(15000)})
  const data=await response.json().catch(()=>null)
  if(!response.ok){
   if(data?.message==='Sesión reemplazada'&&fixed==='driver'){reset();auth.signOut({scope:'local'});throw Error(data.message)}
@@ -48,7 +51,9 @@ function backHome(){
  if(driving)account('driver')
  else el('map').dispatchEvent(new Event('finished'))
 }
-const social=community(api,run,backHome),dispatch=fleet(api,run)
+const rpc=(op,data={})=>api('/rest/v1/rpc/moto_market',{op,data})
+const loadSafety=safety(rpc,()=>userId,fixed==='driver')
+const social=community(api,run,backHome,moto),dispatch=fleet(api,run)
 let watch=null
 const exchange=market(api,run,()=>update(),async ride=>{
  const session=checked(await auth.getSession()).session
@@ -66,7 +71,7 @@ function reset(){
  exchange.reset()
  clearInterval(watch);social.clear();el('ratings').replaceChildren()
  el('avatar').removeAttribute('src');el('lessons').replaceChildren()
- token=''; trip=null
+ token='';userId=''; trip=null;el('carePanel').replaceChildren();el('emergency').replaceChildren();el('vehicleCard').replaceChildren()
  el('login').hidden=el('try').hidden=false;step(false); el('account').hidden=el('panel').hidden=true;el('queue').replaceChildren();el('fields').replaceChildren()
  for(const id of ['pin','route','name','msg','available','held']) el(id).textContent=''
  document.querySelectorAll('input').forEach(i=>i.value='')
@@ -186,6 +191,9 @@ function account(view){
  role(isDriver)
  el('onboard').hidden=!isDriver||!el('consent').checked||el('panel').dataset.enabled==='true'
  el('driver').open=isDriver
+ if(view==='security'&&token)loadSafety()
+ if(view==='review'&&!el('review').hidden)operations(rpc,api,url)
+ if(view==='personal'&&isDriver&&token)vehicle(rpc,api,()=>userId,moto).catch(()=>el('vehicleCard').textContent='Unidad no disponible. Vuelve a abrir tu perfil.')
  if(view==='personal'||view==='security')el(view).open=true
  window.scrollTo(0,0)
  if(document.body.classList.contains('driverHome')||view==='market'||view==='trip')return
@@ -196,7 +204,7 @@ function account(view){
  }
 }
 try{
- syncCity=city({account,native,quote:territory(api,run),
+ syncCity=city({account,native,rpc,icon:moto,quote:territory(api,run),
  history:async()=>(await api('/rest/v1/rpc/moto_my_trips',{})).map(t=>({...t,state:labels[t.status]})),
  plan:data=>dispatch('plan',data),
  request:(a,b,n)=>run(()=>orderRoute(a,b,n))})
@@ -222,14 +230,17 @@ window.addEventListener('dispatchOpen',()=>{
  else if(!el('board').hidden)account('market')
 })
 el('sectionMenu').onclick=()=>el('menu').click()
-const contactKey=()=> 'emergency:'+userId
-el('emergency').onsubmit=e=>{
- e.preventDefault()
- const tel=el('emergencyPhone').value.replaceAll(' ','')
- const number=/^9[0-9]{8}$/.test(tel)?'+51'+tel:tel
- const msg=e.target.querySelector('output')
- if(number&&!/^[+][1-9][0-9]{6,14}$/.test(number)){msg.textContent='Incluye el código de país.';return}
- localStorage.setItem(contactKey(),number);msg.textContent=number?'Contacto guardado':'Contacto eliminado'
+function profileMode(){
+ const driver=driving&&el('consent').checked
+ const edit=el('editPerson'),payment=el('editPayment')
+ edit.hidden=payment.hidden=!driver
+ const lock=(ids,disabled)=>{for(const id of ids)el(id).disabled=disabled}
+ const details=['mobile','country','optPhone','photo','removePhoto','gender']
+ lock(details,driver);lock(['yape','plin'],driver)
+ el('first').readOnly=el('last').readOnly=driver&&el('evidence').hidden
+ edit.querySelector('button').onclick=()=>{lock(details,false);el('mobile').focus()}
+ payment.onclick=()=>{lock(['yape','plin'],false);el('yape').focus()}
+ el('defaultMoto').innerHTML=driver?moto():''
 }
 async function single(op){
  if(!token)return false
@@ -261,9 +272,10 @@ async function restoreAccount(){
  el('panel').hidden=true
  userId=session.user.id
  if(!await single('login'))return
- el('emergencyPhone').value=localStorage.getItem(contactKey())||''
- el('emergency').querySelector('output').textContent=''
  const tester=await renderAccount(driving)
+ profileMode()
+ loadSafety()
+ if(!el('review').hidden)operations(rpc,api,url)
  if(tester){await update()
   if(fixed==='driver'&&el('panel').dataset.enabled==='true'){
    const login=await api('/rest/v1/rpc/moto_market',{op:'driver_login',data:{}})

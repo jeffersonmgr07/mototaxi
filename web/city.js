@@ -46,7 +46,7 @@ const encode=p=>(p.name+(p.detail&&p.detail.includes('Pachacámac')&&!p.name.inc
 const valid=p=>p&&typeof p.name==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<86&&Math.abs(p.lng)<181
 function read(k,def){try{return JSON.parse(localStorage.getItem(k))??def}catch{return def}}
 function write(k,data){try{localStorage.setItem(k,JSON.stringify(data));return true}catch{return false}}
-export function city({account,request,history,native,quote,plan}){
+export function city({rpc,icon,account,request,history,native,quote,plan}){
  document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',svg(b.dataset.i)))
  const driver=native&&window.Vault.role()==='driver'
  let preview=null,driverPoint=null
@@ -100,6 +100,27 @@ export function city({account,request,history,native,quote,plan}){
  let warned=false
  tiles.on('tileerror',()=>{if(!warned){warned=true;tell('No se pudo cargar el mapa. Comprueba tu conexión.')}})
  const layer=L.layerGroup().addTo(map)
+ const cars=icon?L.layerGroup().addTo(map):null
+ let nextCars=0,carTicket=0
+ async function traffic(){
+  if(!cars||driver)return
+  const visible=()=>uid&&current&&Date.now()-current.timestamp<60000&&!document.hidden&&!preview&&mode==='home'&&!document.body.classList.contains('accountView')
+  if(!visible()){carTicket++;nextCars=0;cars.clearLayers();return}
+  if(Date.now()<nextCars)return
+  nextCars=Date.now()+20000
+  const ticket=++carTicket
+  try{
+   const result=await rpc('nearby',{lat:current.lat,lon:current.lng})
+   if(ticket!==carTicket||!visible())return
+   cars.clearLayers()
+   nextCars=Date.now()+Math.max(10,result.refresh||20)*1000
+   for(const v of result.vehicles){
+    const m=L.marker([v.lat,v.lon],{interactive:false,keyboard:false,zIndexOffset:-200,icon:L.divIcon({className:'nearMoto',iconSize:[34,34],html:icon(v.color)})}).addTo(cars)
+    setTimeout(()=>cars.removeLayer(m),Math.max(0,v.remaining*1000))
+   }
+  }catch{cars.clearLayers()}
+ }
+ if(cars&&!driver){setInterval(traffic,3000);document.addEventListener('visibilitychange',traffic)}
  const center=()=>map.containerPointToLatLng(map.getSize().divideBy(2).add([desktop()?200:0,0]))
  function focus(p,z){
   map.setView(point(p),z,{animate:false})
@@ -288,33 +309,87 @@ export function city({account,request,history,native,quote,plan}){
  }
  $('listMenu').onclick=()=>{$('list').close();$('menu').click()}
  $('closeList').onclick=()=>$('list').close()
- function addresses(){
+ let revision=null,fetchId=0,saving=false
+ async function syncPlaces(open=false){
+  const id=uid,seq=++fetchId
+  if(!id||!rpc||saving)return
+  try{
+   const data=await rpc('my_data')
+   if(seq!==fetchId||uid!==id)return
+   saved=data.addresses.filter(valid);revision=data.revision
+   if(open&&$('list').open&&$('listTitle').textContent==='Mis direcciones')addresses(false)
+   else if(mode==='home')show(mode,false)
+  }catch{if(open)tell('Sin conexión. Vuelve a abrir Mis direcciones.')}
+ }
+ function addresses(refresh=true){
+  if(!uid)return account('login')
   const box=list('Mis direcciones')
-  if(!uid){box.textContent='Se guardan temporalmente hasta salir de esta página.'}
+  box.textContent='Agrega aquí tus direcciones frecuentes'
+  if(refresh)syncPlaces(true)
+  if(revision===null){row(box,'save','Actualizar','Consultar direcciones de la cuenta',()=>syncPlaces(true));return}
+  const version=revision,id=uid
+  async function persist(items,imported=false){
+   if(saving||uid!==id)return
+   saving=true;fetchId++
+   try{
+    const data=await rpc('addresses',{items,revision:version})
+    if(uid!==id)return
+    saved=data.addresses;revision=data.revision
+    if(imported)localStorage.removeItem('saved:'+uid)
+    show(mode,false)
+    if($('list').open&&$('listTitle').textContent==='Mis direcciones')addresses(false)
+   }catch{if(uid===id)box.textContent='No se guardó. Vuelve a abrir Mis direcciones para consultar la última versión.'}
+   finally{saving=false}
+  }
+  const legacy=read('saved:'+uid,[])
+  if(Array.isArray(legacy)&&legacy.some(valid))row(box,'save','Importar direcciones de este dispositivo','Se conservarán las de tu cuenta.',()=>{
+   const merged=saved.slice()
+   for(const p of legacy.filter(valid))if(!merged.some(r=>coords(r)===coords(p)&&r.name===p.name))merged.push(p)
+   persist(merged,true)
+  })
   for(const [i,p] of saved.entries()){
-   const line=document.createElement('div');line.className='between';box.append(line)
+   const line=document.createElement('div');line.className='placeLine';box.append(line)
    row(line,'save',p.name,p.detail||'Ver en el mapa',()=>{$('list').close();set('to',p)})
-   const del=row(line,'close','','',()=>{saved.splice(i,1);persist()})
+   row(line,'pin','Editar','',async()=>{
+    const name=(await ask('Nombre de la dirección',{input:p.name}))?.trim()
+    if(name)persist(saved.map((r,j)=>i===j?{...p,name:name.slice(0,48)}:r))
+   })
+   const del=row(line,'close','','',async()=>{if(await ask('¿Eliminar '+p.name+'?'))persist(saved.filter((_,j)=>j!==i))})
    del.className='plain';del.setAttribute('aria-label','Eliminar '+p.name)
   }
-  function persist(){if(uid&&!write('saved:'+uid,saved))return box.textContent='Sin espacio para guardar.';show(mode,false);addresses()}
   for(const p of [pickup,dest].filter(Boolean)){
    if(!saved.some(r=>coords(r)===coords(p)))row(box,'plus',p===pickup?'Guardar recojo':'Guardar destino',label(p),async()=>{
     const name=(await ask('Nombre de la dirección',{input:p.name}))?.trim()
-    if(name){saved.unshift({...p,name:name.slice(0,48),detail:label(p)});persist()}
+    if(name)persist([{lat:p.lat,lng:p.lng,name:name.slice(0,48),detail:label(p)},...saved])
    })
   }
   if(recent.some(unnamed))row(box,'pin','Identificar recientes','Consultar puntos sin nombre en Photon',async()=>{
    $('list').close()
    for(const p of recent.filter(unnamed))await resolve(p)
   })
-  if(uid){const t=document.createElement('small');t.textContent='Guardadas en este dispositivo. Al borrar los datos del sitio se eliminan.';box.append(t)}
   if(recent.length)row(box,'close','Borrar recientes','',()=>{recent=[];if(uid)write('recent:'+uid,[]);show(mode);addresses()})
  }
  $('menu').onclick=()=>{
   const d=$('drawer'),box=$('drawerBody');box.replaceChildren()
   const add=(i,t,fn,s='')=>row(box,i,t,s,()=>{d.close();fn()})
   add('user',uid?'Mi perfil':'Iniciar sesión',()=>account('personal'),uid?$('name').textContent:'Ingresar o registrarme').classList.add('arrow')
+  add('bell','Notificaciones',()=>{
+   if(!uid)return account('login')
+   const alerts=list('Notificaciones'),cases=document.createElement('div')
+   alerts.append(cases)
+   rpc('notices').then(rows=>{
+    for(const t of rows){
+     const label=({incident:'Incidente',found:'Objeto encontrado',lost:'Objeto olvidado'})[t.kind]
+     row(cases,'bell',label+' · '+t.state,address(t.destination),()=>{$('list').close();account(driver?'history':'passengerHistory')})
+    }
+   }).catch(()=>cases.textContent='No se pudieron consultar los reportes.')
+   if(driver)return
+   for(const id of ['verified','notice','progress','status']){
+    if(native&&id==='progress')continue
+    if((id==='status'&&$('active').hidden)||(id==='progress'&&$('progress').textContent.startsWith('Nueva')))continue
+    if($(id).textContent)row(alerts,'bell',$(id).textContent,'',()=>{$('list').close();account(id==='progress'?'driver':'trip')})
+   }
+  })
   if(driver){
    for(const [icon,text,view] of [['clock','Historial de servicios','history'],['save','Mis ingresos','earnings'],['bike','Programa de buenos conductores','academy'],['user','Seguridad','security']])add(icon,text,()=>account(view))
    add('user','Cerrar sesión',()=>$('logout').click())
@@ -323,15 +398,6 @@ export function city({account,request,history,native,quote,plan}){
   add('clock','Historial de viajes',()=>account(uid?'passengerHistory':'login'))
   for(const [i,t] of [['food','Envío de comida'],['box','Entregas']])add(i,t,()=>list(t).textContent='Servicio todavía no disponible en Pachacámac.','Próximamente')
   add('save','Mis direcciones',addresses)
-  add('bell','Notificaciones',()=>{
-   if(!uid)return account('login')
-   const alerts=list('Notificaciones')
-   for(const id of ['verified','notice','progress','status']){
-    if(native&&id==='progress')continue
-    if((id==='status'&&$('active').hidden)||(id==='progress'&&$('progress').textContent.startsWith('Nueva')))continue
-    if($(id).textContent)row(alerts,'bell',$(id).textContent,'',()=>{$('list').close();account(id==='progress'?'driver':'trip')})
-   }
-  })
   add('shield','Seguridad',()=>account('security'))
   if(uid&&!native&&(!$('review').hidden||!$('mfa').hidden)){
    add('shield','Panel de operaciones',()=>account($('review').hidden?'security':'review'),$('review').hidden?'Validar segundo factor':'Zonas, tarifas y flota')
@@ -366,7 +432,7 @@ export function city({account,request,history,native,quote,plan}){
  show(dest?'plan':'home')
  return id=>{
   if(uid!==id){
-   uid=id;current=null;follow();saved=uid?read('saved:'+uid,[]).filter(valid):[];recent=uid?read('recent:'+uid,[]).filter(valid):[]
+   uid=id;current=null;follow();saved=[];revision=null;syncPlaces();recent=uid?read('recent:'+uid,[]).filter(valid):[]
    if(uid&&dest)remember(dest)
    for(const p of recent.filter(unnamed)){p.name='Punto elegido';p.detail='Identificar en Mis direcciones'}
 

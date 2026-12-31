@@ -384,3 +384,17 @@ body #list:not(.accountList) button#listMenu.roundX,[data-screen=academy] #accou
 #contactInfo a,.mdPrompt a{display:flex;align-items:center;margin:10px 0;padding:14px;background:#edf6e8;border-radius:16px;color:#28442b}
 .careCard{background:#f3f6ef;padding:16px;margin-block:14px;overflow-wrap:anywhere;border-radius:20px}
 .careCard b,.careCard small{display:block;margin:6px 0}
+.careCard,#vehicleCard:not(:empty){padding:16px;margin:12px 0;background:#f5f8f4;border-radius:18px;overflow-wrap:anywhere}
+.careCard label,.care label,.care a,.care output,.reviewSheet form>div:first-of-type>b,.reviewSheet strong{display:block;margin:10px 0}
+.careCard input[type=checkbox]{width:auto}
+.care textarea,.careCard textarea{min-height:104px;width:100%;padding:12px;border:1px solid #b9c9bb;border-radius:14px}
+.care a,.careCard a{color:#006440;font-weight:700}
+.care output,.careError{color:#973b20}
+.placeLine{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center}
+.placeLine .row{min-width:0;overflow-wrap:anywhere;padding:6px}
+.driverFace{display:inline-block;vertical-align:middle;margin-right:10px}
+.driverFace img,.driverFace svg,.people i svg{width:44px;height:44px;border-radius:50%;object-fit:cover}
+#defaultMoto{position:absolute;inset:0}
+#defaultMoto:has(+img:not([hidden])),#portraitBox:has(#defaultMoto:not(:empty)) label>span{display:none}
+.nearMoto svg{width:34px;filter:drop-shadow(0 2px 3px #152f2755)}
+#profile input:disabled,#profile select:disabled{opacity:1;background:#f4f6f3;color:#304735}

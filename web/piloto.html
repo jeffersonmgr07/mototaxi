@@ -110,8 +110,8 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <div class="line"><strong id="name"></strong><a href="#" id="logout">Salir</a></div>
 <form id="newPassword" hidden><label>Nueva contraseña<input type="password" id="replacement" autocomplete="new-password" minlength="12" required></label><button>Guardar contraseña</button></form>
 <details id="personal"><summary>Mi perfil</summary>
-<form id="profile">
-<div id="portraitBox"><label aria-label="Cambiar foto"><img id="avatar" alt="" hidden><span>+</span><input id="photo" type="file" accept="image/jpeg,image/png"></label></div>
+<form id="profile"><div id="editPerson" hidden><h3>Datos personales</h3><button type="button" class="alt">Editar datos personales</button></div>
+<div id="portraitBox"><label aria-label="Cambiar foto"><i id="defaultMoto"></i><img id="avatar" alt="" hidden><span>+</span><input id="photo" type="file" accept="image/jpeg,image/png"></label></div>
 <button class="plain" id="removePhoto" type="button" hidden>Quitar foto</button>
 <label>Nombres<input id="first" required maxlength="48" autocomplete="given-name"></label>
 <label>Apellidos<input id="last" required maxlength="48" autocomplete="family-name"></label>
@@ -122,11 +122,11 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <label><input type="checkbox" id="optPhone"> Autorizo compartir mi propio número, incluso si está pendiente de verificación, con la otra persona asignada para llamadas y WhatsApp desde la aceptación hasta finalizar o cancelar el viaje.</label>
 <div id="wallet"><label>Género<select id="gender"><option value="N">Prefiero no decirlo</option><option value="F">Femenino</option><option value="M">Masculino</option></select></label>
 <b class="chip">Información para recibir mis ingresos</b><p>El pasajero verá estos números para pagarte durante el servicio. Deja en blanco los que no quieras compartir.</p>
-<label>Yape<input id="yape" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label>
+<button id="editPayment" class="alt" type="button" hidden>Editar datos para pagos</button><label>Yape<input id="yape" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label>
 <label>Plin<input id="plin" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label></div>
 <p>Entorno de ensayo sin viajes ni cobros reales. Guardamos tus datos en Supabase para gestionar el perfil, contacto y acceso al servicio. Solo el equipo autorizado revisa expedientes. Usa datos de ensayo.</p>
-<label><input type="checkbox" id="consent" style="width:auto" required> Acepto estas condiciones de prueba y el uso descrito de mis datos.</label><button>Guardar perfil</button></form></details>
-<details id="security"><summary>Seguridad</summary><form id="emergency"><label>Contacto de emergencia<input type="tel" id="emergencyPhone" placeholder="+51 900 000 000" pattern="[+]?[0-9 ]{7,22}"></label><small>Se guarda en este dispositivo. Durante el viaje podrás llamar a este contacto o compartir tu viaje.</small><button>Guardar contacto</button><output></output></form>
+<label><input type="checkbox" id="consent" style="width:auto" required> Acepto estas condiciones de prueba y el uso descrito de mis datos.</label><button>Guardar perfil</button></form><div id="vehicleCard"></div></details>
+<details id="security"><summary>Seguridad</summary><article class="careCard" id="emergency"></article><input type="hidden" id="emergencyPhone">
 <button id="lock" hidden></button>
 <div id="keys" hidden><button id="addKey">Registrar llave de acceso</button><div id="keyList"></div></div>
 <div id="mfa" hidden><h3>Panel de operaciones</h3><p>La primera vez, vincula una aplicación de autenticación y escanea el QR. Si ya la vinculaste, escribe el código actual.</p><button id="enroll" class="alt">Vincular autenticador</button><img id="qr" hidden width="200" alt="QR temporal para autenticador"><label>Código del autenticador<input inputmode="numeric" autocomplete="one-time-code" id="totp" maxlength="6"></label><button id="elevate">Validar segundo factor</button></div>
@@ -135,7 +135,7 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <section id="onboard" hidden><h2>Registro de conductor</h2><p id="progress"></p>
 <form id="evidence"><small>Solo documentos ficticios. JPG, PNG o PDF de hasta 4 MB por archivo.</small>
 <div id="fields"></div><button value="draft" formnovalidate class="alt">Guardar borrador</button><button value="submit">Enviar a revisión</button></form></section>
-<section id="review" hidden><h2>Panel de operaciones</h2><details id="bench"><summary>Calibración de rutas</summary>
+<section id="review" hidden><h2>Panel de operaciones</h2><div id="carePanel"></div><details id="bench"><summary>Calibración de rutas</summary>
 <p>Las referencias y observaciones no habilitan zonas ni se contabilizan como viajes. Registra los sentidos por separado.</p>
 <form id="sample">
 <label>Sector<select name="sector" id="district"><option>Pachacámac</option><option>Manchay</option><option>Lima</option></select></label>
