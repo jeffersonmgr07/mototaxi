@@ -43,6 +43,7 @@ window.expireOffer=()=>{search.bids[0].expires=new Date(0).toISOString()}
 window.newOffer=()=>{search.bids[0].expires=expires;m.start()}
 window.tripStage=(stage)=>{
  rides[0].status=stage==='arrived'?'arrived':'started'
+ if(stage==='arrived')rides[0].boarding=new Date(Date.now()-61500).toISOString()
  if(stage==='group'){
   rides[0].people=5;rides[0].unit_no=1
   rides.push({...rides[0],unit_no:2,ride:'def',plate:'MDT002',status:'accepted',fix:null})
@@ -95,9 +96,13 @@ window.driverDemo=()=>{m.reset();document.body.classList.remove('inRide');docume
    t.locator('#contactDialog button').click()
    t.evaluate("tripStage('arrived')")
    t.get_by_text('Listo para abordar').wait_for()
+   t.locator('.waitAlert').wait_for()
+   assert t.locator('.boarding').inner_text().startswith('−1:')
+   assert 'Superaste' in t.locator('.waitAlert').inner_text()
    assert not t.locator('.payment').count()
    t.evaluate("tripStage('started')")
    t.locator('.payment').wait_for()
+   assert not t.locator('.waitAlert').count()
    assert '900000001' in t.locator('#units').inner_text()
    assert 'Llegarás aprox.' in t.locator('.rideEta').inner_text()
    t.evaluate("tripStage('group')")

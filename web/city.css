@@ -247,7 +247,6 @@ body[data-app=driver]:not(.driverHome):not([data-screen=trip]) #panel,body[data-
 #panel #board.hasOffers .cancel{background:#ffede9;color:#48281e;width:auto;border-radius:28px;padding:11px 20px;margin-bottom:20px}
 #panel #board.hasOffers>.clockline time{color:white}
 #panel #board .bidCard{color:#122118}
-#panel #board .pairBtns button[data-bid]:not(.alt){background:linear-gradient(to right,#c5f39f var(--remaining),#94b67b var(--remaining));color:#152412}
 #panel .automatic input{accent-color:#18764c}
 
 /* Negociación y seguimiento */
@@ -274,7 +273,6 @@ body:has(#board.hasOffers:not([hidden])).booking,body.driverHome:has(#feed.incom
 .rideHead strong{background:#e9ede6;border-radius:7px;padding:5px 10px;margin-left:auto}
 #panel #units article .alt:last-child{color:#993227}
 #panel #board.hasOffers>.clockline h2{color:white}
-#panel #board.hasOffers .pairBtns button[data-bid]:not(.alt){color:#102610;background:linear-gradient(to right,#c5ef9d var(--remaining),#90b171 var(--remaining))}
 @media(max-width:370px){#panel .bidCard .clockline strong{font-size:21px}#panel .clockline .fareTag{font-size:11px}}
 
 /* Viaje activo */
@@ -305,7 +303,6 @@ body:has(#board.hasOffers:not([hidden])).booking,body.driverHome:has(#feed.incom
 .messages .mine{margin-left:auto}
 #contactInfo a,.navigate{display:block;text-align:center;background:var(--green);padding:14px;color:white;text-decoration:none;font-weight:650;border-radius:16px;margin:12px 0}
 #gpsNote{display:block;text-align:center}
-#panel #board.hasOffers .pairBtns button[data-bid]:not(.alt){background:#94b67b linear-gradient(#c5ef9d,#c5ef9d) left center/100% 100% no-repeat}
 #panel #feed article.bidCard{padding:12px;margin:9px 0;border-radius:19px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #feed .bidCard>:not(button){grid-column:1/-1}
 #panel #feed .bidCard :is(.stops,.metricsTrip,details,.riderBar,button){margin:0;padding:5px 8px}
@@ -396,7 +393,7 @@ body #list:not(.accountList) button#listMenu.roundX,[data-screen=academy] #accou
 .driverFace img,.driverFace svg,.people i svg{width:44px;height:44px;border-radius:50%;object-fit:cover}
 #defaultMoto{position:absolute;inset:0}
 #defaultMoto:has(+img:not([hidden])),#portraitBox:has(#defaultMoto:not(:empty)) label>span{display:none}
-.nearMoto svg{width:34px;filter:drop-shadow(0 2px 3px #152f2755)}
+.nearMoto svg{width:51px;height:51px;filter:drop-shadow(0 2px 3px #152f2755)}
 #profile input:disabled,#profile select:disabled{opacity:1;background:#f4f6f3;color:#304735}
 /* Viajes. Reservar la altura del mapa al agregar unidades. */
 #panel #units article{box-sizing:border-box;padding:16px;margin:12px 0;background:white;border:1px solid #d7e2d6;box-shadow:0 3px 12px #0b342008;border-radius:20px;min-width:0;overflow-wrap:anywhere}
@@ -451,3 +448,24 @@ select{appearance:none;cursor:pointer}
 #driverSheet .metrics small{color:inherit}
 .incomeList section{padding:12px 0;border-top:1px solid #dce3db;font-size:14px;line-height:1.6}
 .incomeList .chip{margin-right:4px}
+/* Mapa de selección y propuestas en pantallas estrechas */
+#city.choosing #sheet{position:absolute;inset:auto 0 0;z-index:5;width:100%;background:transparent;border:0;box-shadow:none;margin:0;max-height:none;padding:14px 16px max(22px,env(safe-area-inset-bottom));pointer-events:none}
+#city.choosing #sheet:before,#city.choosing :is(#nav,#locate,#feedback,.leaflet-control-zoom){display:none}
+#city.choosing #aim{left:50%}
+#adjust .between{display:grid;grid-template-columns:minmax(84px,1fr) minmax(155px,1.7fr);max-width:440px;gap:12px;margin:auto}
+#adjust button{pointer-events:auto;box-shadow:0 4px 16px #10291f40;border-radius:24px;min-height:50px;padding:10px;width:100%;font-size:16px}
+#adjust #back{background:white;color:#18372b}
+.tripPin.tripMoto svg{width:66px;height:66px}
+#units .boarding.late{background:#ffe5d7;color:#a7350a}
+#units .waitAlert{clear:both;color:#84300c;background:#fff1df;border-left:4px solid #dd641c;border-radius:12px;padding:12px;font-size:14px;line-height:1.45}
+#units article h2:has(.boarding){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+#panel #board .bidCard{min-width:0;max-width:100%;padding:clamp(12px,3vw,17px);overflow-wrap:anywhere}
+#panel #board .bidCard .clockline{grid-template-columns:minmax(0,1fr) auto;gap:5px 8px}
+#panel #board .bidCard .clockline>b{grid-column:1/-1;text-align:left;color:#4b6054}
+#panel #board .pairBtns{grid-template-columns:repeat(2,minmax(0,1fr))}
+#panel #board .pairBtns button{width:100%;min-width:0;height:48px;padding:6px 4px;font-size:16px}
+#panel #board .pairBtns button[data-bid]:not(.alt){position:relative;overflow:hidden;background:#10633f;color:white}
+#panel #board button[data-bid]:after{content:'';position:absolute;bottom:0;left:0;height:4px;background:#b5ec82;width:var(--remaining,100%);transition:width 1s linear}
+#panel #board .automatic{white-space:normal;min-width:0;gap:8px;padding:12px}
+body.inRide #panel #board.hasOffers>.clockline :is(h2,time){color:#183229}
+body.inRide #panel #board.hasOffers:not([hidden]){background:#f6f8f5;color:#172e23;max-width:640px}

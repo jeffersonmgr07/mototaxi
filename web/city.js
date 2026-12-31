@@ -47,10 +47,27 @@ const encode=p=>(p.name+(p.detail&&p.detail.includes('Pachacámac')&&!p.name.inc
 const valid=p=>p&&typeof p.name==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<86&&Math.abs(p.lng)<181
 function read(k,def){try{return JSON.parse(localStorage.getItem(k))??def}catch{return def}}
 function write(k,data){try{localStorage.setItem(k,JSON.stringify(data));return true}catch{return false}}
+// Displace only the drawing. Keep the anonymous coordinates unchanged.
+export function spreadMotos(map,entries,anchors=[],size=51){
+ if(!entries.length||!map||!Number.isFinite(map.getZoom())||!map.getSize().x)return
+ const used=anchors.filter(Boolean).map(p=>map.latLngToContainerPoint(p))
+ for(const entry of entries){
+  const at=map.latLngToContainerPoint(entry.marker.getLatLng())
+  let dx=0,dy=0
+  for(let i=0;i<120;i++){
+   if(!used.some(p=>Math.hypot(at.x+dx-p.x,at.y+dy-p.y)<size))break
+   const ring=1+Math.floor(i/8),angle=[0,4,2,6,1,5,3,7][i%8]*Math.PI/4
+   dx=Math.round(Math.cos(angle)*ring*(size+5));dy=Math.round(Math.sin(angle)*ring*(size+5))
+  }
+  used.push({x:at.x+dx,y:at.y+dy})
+  const svg=entry.marker.getElement()?.querySelector('svg')
+  if(svg)svg.style.transform='translate('+dx+'px,'+dy+'px)'
+ }
+}
 export function city({rpc,icon,account,request,history,native,quote,plan}){
  document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',svg(b.dataset.i)))
  const driver=native&&window.Vault.role()==='driver'
- let preview=null,driverPoint=null
+ let preview=null,driverPoint=null,manualView=false
  $('map').addEventListener('preview',e=>{preview=e.detail;draw()})
  let uid='',pickup=plaza,dest=null,mode='home',editing='to',saved=[],recent=[],timer,search,geo=0
  let customPickup=false,gpsWatch=null,current=null,generation=0
@@ -63,7 +80,7 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
    if(ticket!==generation||Date.now()-timestamp>60000||c.accuracy>150)return
    current={lat:c.latitude,lng:c.longitude,name:'Mi ubicación',timestamp}
    if(!customPickup&&!preview&&mode==='home'&&!document.body.classList.contains('accountView')){
-    pickup={...current};draw()
+    pickup={...current};draw();traffic()
    }
   },()=>{if(ticket===generation&&!customPickup)tell('Sin GPS reciente. Confirma tu recojo en el mapa.')},{enableHighAccuracy:true,maximumAge:10000,timeout:15000})
  }
@@ -101,8 +118,13 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
  let warned=false
  tiles.on('tileerror',()=>{if(!warned){warned=true;tell('No se pudo cargar el mapa. Comprueba tu conexión.')}})
  const layer=L.layerGroup().addTo(map)
+ const hold=()=>{manualView=true}
+ map.on('dragstart',hold)
+ for(const type of ['wheel','dblclick','keydown','pointerdown','touchstart'])$('map').addEventListener(type,hold,{passive:true})
  const cars=icon?L.layerGroup().addTo(map):null
  let plotted=[]
+ const spread=()=>spreadMotos(map,plotted,[point(pickup)])
+ map.on('zoomend',spread)
  let nextCars=0,carTicket=0
  async function traffic(){
   if(!cars||driver)return
@@ -118,21 +140,27 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
    nextCars=Date.now()+Math.max(10,result.refresh||20)*1000
    for(const v of result.vehicles){
     const pos=L.latLng(v.lat,v.lon)
+    const taken=new Set(plotted.filter(x=>x.marker.getLatLng().distanceTo(pos)<90).map(x=>x.color))
+    if(taken.has(v.color)){
+     const warm=['amarillo','rosado','morado'],cool=['rojo','azul','verde']
+     v.color=(warm.includes(v.color)?warm:cool).find(c=>!taken.has(c))||v.color
+    }
     const closest=previous.filter(x=>x.color===v.color&&x.marker.getLatLng().distanceTo(pos)<400).sort((a,b)=>a.marker.getLatLng().distanceTo(pos)-b.marker.getLatLng().distanceTo(pos))[0]
-    const m=closest?.marker||L.marker(pos,{interactive:false,keyboard:false,zIndexOffset:-200,icon:L.divIcon({className:'nearMoto',iconSize:[34,34],html:icon(v.color)})}).addTo(cars)
+    const m=closest?.marker||L.marker(pos,{interactive:false,keyboard:false,zIndexOffset:-200,icon:L.divIcon({className:'nearMoto',iconSize:[51,51],html:icon(v.color)})}).addTo(cars)
     if(closest){previous.splice(previous.indexOf(closest),1);clearTimeout(closest.timer);m.setLatLng(pos)}
     const entry={marker:m,color:v.color}
-    entry.timer=setTimeout(()=>{cars.removeLayer(m);plotted=plotted.filter(x=>x!==entry)},Math.max(0,v.remaining*1000))
+    entry.timer=setTimeout(()=>{cars.removeLayer(m);plotted=plotted.filter(x=>x!==entry);spread()},Math.max(0,v.remaining*1000))
     plotted.push(entry)
    }
+   spread()
    for(const old of previous){clearTimeout(old.timer);cars.removeLayer(old.marker)}
   }catch{plotted=[];cars.clearLayers()}
  }
  if(cars&&!driver){setInterval(traffic,3000);document.addEventListener('visibilitychange',traffic)}
- const center=()=>map.containerPointToLatLng(map.getSize().divideBy(2).add([desktop()?200:0,0]))
+ const center=()=>map.containerPointToLatLng(map.getSize().divideBy(2).add([desktop()&&mode!=='adjust'?200:0,0]))
  function focus(p,z){
   map.setView(point(p),z,{animate:false})
-  if(desktop())map.panBy([-200,0],{animate:false})
+  if(desktop()&&mode!=='adjust')map.panBy([-200,0],{animate:false})
  }
  function marker(p,key){
   const m=L.marker(point(p),{draggable:!preview&&!driver,title:p.name,icon:L.divIcon({className:'',iconSize:[38,38],iconAnchor:[19,44],html:'<div class="pin '+(key==='to'?'end':'')+'">'+svg(key==='to'?'pin':'user')+'</div>'})}).addTo(layer)
@@ -168,6 +196,7 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
   if(uid)write('recent:'+uid,recent)
  }
  function set(key,p){
+  manualView=false
   geo++
   resolve(p)
   if(key==='from'){pickup=p;customPickup=p.name!=='Mi ubicación'}
@@ -180,25 +209,27 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
   if(cls.contains('driverHome')){
    map.invalidateSize({pan:false});layer.clearLayers()
    if(driverPoint)L.circleMarker(point(driverPoint),{radius:9,color:'white',fillColor:'#087747',fillOpacity:1}).addTo(layer)
-   map.setView(point(driverPoint||plaza),15,{animate:false});return
+   if(!manualView)map.setView(point(driverPoint||plaza),15,{animate:false});return
   }
   if(cls.contains('booking')&&preview){
    map.invalidateSize({pan:false});layer.clearLayers()
    const [a,b]=preview,curve=arc(a,b)
    L.polyline(curve,{color:'#41662d',weight:5,interactive:false}).addTo(layer)
    ;[a,b].forEach(([lat,lng],i)=>marker({lat,lng,name:i?'Llegada':'Recojo'},i?'to':'from'))
-   map.fitBounds(curve,{paddingTopLeft:[50,62],paddingBottomRight:[65,28],maxZoom:17,animate:false});return
+   if(!manualView)map.fitBounds(curve,{paddingTopLeft:[50,62],paddingBottomRight:[65,28],maxZoom:17,animate:false});return
   }
   map.invalidateSize({pan:false});layer.clearLayers()
   if(mode==='adjust'){focus((editing==='to'&&dest)||pickup,17);return}
   marker(pickup,'from')
-  if(!dest){focus(pickup,16);labelPosition();return}
+  if(!dest){if(!manualView)focus(pickup,16);labelPosition();spread();return}
   marker(dest,'to')
-  map.fitBounds([point(pickup),point(dest)],{paddingTopLeft:[desktop()?465:46,90],paddingBottomRight:[48,60],maxZoom:17,animate:false})
+  if(!manualView)map.fitBounds([point(pickup),point(dest)],{paddingTopLeft:[desktop()?465:46,90],paddingBottomRight:[48,60],maxZoom:17,animate:false})
  }
  let ticket=0
  function show(next,redraw=true){
+  if(mode!==next)manualView=false
   mode=next
+  $('city').classList.toggle('choosing',mode==='adjust')
   for(const n of ['home','plan','adjust'])$(n).hidden=n!==next
   $('aim').hidden=next!=='adjust'
   $('markerLabel').hidden=next!=='home'
@@ -245,6 +276,7 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
  map.on('moveend',labelPosition)
  function locate(){
   if(!navigator.geolocation)return tell('Elige el punto manualmente en el mapa.')
+  manualView=false
   const ticket=++geo;tell('Obteniendo ubicación…')
   navigator.geolocation.getCurrentPosition(({coords:c})=>{
    if(ticket!==geo)return
@@ -267,13 +299,11 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
  $('where').onclick=$('to').onclick=()=>find('to')
  $('markerLabel').onclick=$('from').onclick=() =>find('from')
  $('choose').onclick=()=>{
-  $('finder').close();$('reference').value=$('address').value.trim();$('editing').textContent=editing==='from'?'Ajusta el recojo':'Ajusta la llegada';show('adjust')
+  $('finder').close();show('adjust')
  }
  $('back').onclick=()=>show(dest?'plan':'home')
  $('confirmPoint').onclick=()=>{
   const p=manual(center().wrap(),editing)
-  const ref=$('reference').value.trim()
-  if(ref)p.name=ref
   set(editing,p)
  }
  $('clear').onclick=()=>{dest=null;show('home')}
@@ -446,7 +476,7 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
  show(dest?'plan':'home')
  return id=>{
   if(uid!==id){
-   uid=id;current=null;follow();saved=[];revision=null;syncPlaces();recent=uid?read('recent:'+uid,[]).filter(valid):[]
+   manualView=false;uid=id;current=null;follow();saved=[];revision=null;syncPlaces();recent=uid?read('recent:'+uid,[]).filter(valid):[]
    if(uid&&dest)remember(dest)
    for(const p of recent.filter(unnamed)){p.name='Punto elegido';p.detail='Identificar en Mis direcciones'}
 

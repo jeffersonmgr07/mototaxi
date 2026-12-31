@@ -1,6 +1,6 @@
 const code=location.hash.slice(1),box=document.getElementById('map'),label=document.getElementById('state'),timeLabel=document.getElementById('time')
 const key='sb_publishable_P96cZewSRxDw_L03wEE13g_yp4Jy8AS'
-let map,marker,timer,busy=false,ended=false
+let moved=false,map,marker,timer,busy=false,ended=false
 function clearMap(){box.hidden=true;timeLabel.textContent='';if(map)map.remove();map=null}
 async function sync(){
  clearTimeout(timer)
@@ -17,10 +17,11 @@ async function sync(){
   if(!map){
    box.hidden=false
    map=L.map(box).setView(pos,16)
+   map.on('dragstart zoomstart',()=>moved=true)
    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map)
-   marker=L.marker(pos,{icon:L.icon({iconUrl:'icon.svg',iconSize:[44,44]})}).addTo(map)
+   marker=L.marker(pos,{icon:L.icon({iconUrl:'icon.svg',iconSize:[66,66]})}).addTo(map)
   }
-  marker.setLatLng(pos);map.panTo(pos)
+  marker.setLatLng(pos);if(!moved)map.panTo(pos)
   label.textContent=({accepted:'En camino al recojo',arrived:'En el punto de recojo',started:'Viaje en curso'})[status]
   timeLabel.textContent='Última ubicación · '+new Date(fix.seen).toLocaleTimeString('es-PE')
  }catch{clearMap();label.textContent='Sin conexión. Reintentando…'}

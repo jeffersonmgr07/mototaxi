@@ -139,7 +139,8 @@ export async function vehicle(rpc,api,uid,icon){
  const v=await rpc('my_vehicle')
  if(uid()!==id||!v.plate)return
  add(box,'h3','Mi vehículo')
- add(box,'div','','unitAvatar').innerHTML=icon(v.color)
+ const face=$('profileRead').querySelector?.('.unitAvatar')
+ if(face)face.innerHTML=icon(v.color)
  add(box,'p',[v.brand,v.model,v.year,v.color,v.plate,v.state==='approved'?'Aprobado':v.state==='pilot'?'Piloto autorizado':v.state].filter(Boolean).join(' · '))
  $('defaultMoto').innerHTML=icon(v.color)
  if(v.change)add(box,'b','Cambio de unidad · '+v.change)

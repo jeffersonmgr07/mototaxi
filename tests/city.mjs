@@ -54,8 +54,9 @@ get('results').children[0].click()
 assert(!get('plan').hidden)
 get('to').click()
 get('choose').click()
-get('reference').value='Puerta lateral'
+assert(!get('reference'))
 get('confirmPoint').click()
+await new Promise(resolve=>setTimeout(resolve,0))
 get('order').click()
 assert.equal(view,'login')
 assert(!order)
@@ -64,7 +65,7 @@ const signIn=city(config)
 get('active').hidden=true
 signIn('tester')
 get('order').click()
-assert(order[1].includes('Puerta lateral (-12.23400'))
+assert(order[1].includes('Mercado (-12.23400'))
 assert(values.has('recent:tester'))
 assert(!values.has('city-draft'))
 get('menu').click()
@@ -126,3 +127,12 @@ assert.equal(address('Jirón Grau, Pachacámac (-12.23100, -76.85333)'),'Jirón 
 assert.equal(address('Plaza de Armas (Centro) (-12.23100, -76.85333)'),'Plaza de Armas (Centro)')
 assert.equal(address('Punto elegido (-12.23100, -76.85333)'),'Ver punto en el mapa')
 assert(!readFileSync('android/MainActivity.java','utf8').includes('FLAG_SECURE'))
+const {spreadMotos}=await import(moduleURL)
+const position={x:100,y:120},overlap=Array.from({length:2},()=>{
+ const svg={style:{}}
+ return {svg,marker:{getLatLng:()=>position,getElement:()=>({querySelector:()=>svg})}}
+})
+spreadMotos({getZoom:()=>15,getSize:()=>({x:360}),latLngToContainerPoint:p=>p},overlap,[position])
+assert.notEqual(overlap[0].svg.style.transform,overlap[1].svg.style.transform)
+assert.deepEqual(position,{x:100,y:120})
+console.log('Two co-located drivers remain separate from each other and pickup')

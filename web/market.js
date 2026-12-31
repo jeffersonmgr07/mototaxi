@@ -1,4 +1,4 @@
-import {ask,address,arc,svg} from './city.js'
+import {ask,address,arc,svg,spreadMotos} from './city.js'
 function itinerary(box,a,b){
  const list=put(box,'div','');list.className='stops'
  for(const [label,name] of [['Recojo',a],['Llegada',b]]){
@@ -91,6 +91,8 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    }catch{note.textContent='No se pudo enviar la posición.'}
   },()=>{note.textContent='Revisa el permiso y la señal GPS.'},{enableHighAccuracy:true,maximumAge:3000,timeout:15000})
  }
+ let holdTrip=false,tripMarkers=[],stops=[]
+ const arrange=()=>spreadMotos(map,tripMarkers,stops,66)
  const detailCache=new Map(),readIds=new Map()
  let cardVersion='',autoGps='',chatVersion=0,expandedRide=''
  function chat(t,key){
@@ -141,9 +143,13 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   if(ride&&!rows.some(t=>t.ride===ride&&t.me))stop()
   live.hidden=!rows.length
   for(const id of detailCache.keys())if(!rows.some(t=>t.ride===id))detailCache.delete(id)
-  if(!rows.length){cardVersion='';expandedRide='';autoGps='';signature='';$('units').replaceChildren();if(pins)pins.clearLayers();return}
+  if(!rows.length){holdTrip=false;tripMarkers=[];cardVersion='';expandedRide='';autoGps='';signature='';$('units').replaceChildren();if(pins)pins.clearLayers();return}
   if(!map){
    map=L.map('tripMap')
+   map.on('zoomend',arrange)
+   map.on('dragstart',()=>holdTrip=true)
+   for(const event of ['pointerdown','wheel','keydown','touchstart'])$('tripMap').addEventListener(event,()=>holdTrip=true,{passive:true})
+   new ResizeObserver(()=>map?.invalidateSize({pan:true,animate:false})).observe($('tripMap'))
    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map)
    pins=L.layerGroup().addTo(map)
   }
@@ -156,10 +162,13 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   if(stamp!==epoch)return
   map.invalidateSize();pins.clearLayers()
   const pts=[],from=point(rows[0].pickup),to=point(rows[0].destination)
-  function dot(p,title,html){
+  tripMarkers=[];stops=[from,to]
+  function dot(p,title,html,bike=false){
    if(!p)return
    pts.push(p)
-   L.marker(p,{title,icon:L.divIcon({html,className:'tripPin',iconSize:[44,44],iconAnchor:[22,22]})}).addTo(pins)
+   const size=bike?66:44
+   const marker=L.marker(p,{title,icon:L.divIcon({html,className:bike?'tripPin tripMoto':'tripPin',iconSize:[size,size],iconAnchor:[size/2,size/2]})}).addTo(pins)
+   if(bike)tripMarkers.push({marker})
   }
   function path(a,b){
    if(!a||!b)return
@@ -184,7 +193,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    const p=detailCache.get(t.ride).p,started=t.status==='started',arrived=t.status==='arrived'
    const card=put(fragment,'article',''),target=started?to:from
    const pos=t.fix&&Number.isFinite(t.fix.lat)&&Number.isFinite(t.fix.lon)&&Date.now()-Date.parse(t.fix.seen)<45000?[t.fix.lat,t.fix.lon]:null
-   if(pos)dot(pos,t.plate,moto(p.color))
+   if(pos)dot(pos,t.plate,moto(t.map_color||p.color),true)
    path(pos||from,pos?target:to)
    const minutes=pos&&target?Math.max(1,Math.ceil(L.latLng(pos).distanceTo(target)*1.3/250)):0
    const eta=minutes?new Date(Date.now()+minutes*60000).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',timeZone:'America/Lima'}):''
@@ -234,7 +243,9 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    if(arrived){
     if(t.boarding){
      const clock=put(card.querySelector('h2'),'span','');clock.className='chip boarding';clock.dataset.until=t.boarding
-     tick()
+     const alert=put(card,'p',t.me?'Si el pasajero aún no sale, contáctalo. La espera adicional podría generar un cargo. Si ya partieron, pulsa Iniciar viaje.':'Superaste el tiempo de espera. La demora podría generar un cargo adicional. Si ya partieron, avisa al conductor para que marque Iniciar viaje.')
+     alert.className='waitAlert';alert.role='status'
+     updateBoarding(clock,alert)
     }
     if(t.on_way){
      put(card,'b',t.me?'Tu pasajero ya está saliendo':'Avisaste al conductor').className='chip'
@@ -323,7 +334,9 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    box.replaceChildren(fragment);cardVersion=view
    if(signature&&oldScroll>0)window.scrollTo(0,oldScroll)
   }
-  if(map.getSize().x&&pts.length&&(signature!==key||pts.some(p=>!map.getBounds().contains(p))))map.fitBounds(pts,{padding:[65,62],maxZoom:16})
+
+  if(!holdTrip&&map.getSize().x&&pts.length&&(signature!==key||pts.some(p=>!map.getBounds().contains(p))))map.fitBounds(pts,{padding:[65,62],maxZoom:16})
+  arrange()
   signature=map.getSize().x?key:''
  }
  let previewKey='',rendered='',manualPrice=0,automatic=false,accepting=false,lastSearch
@@ -347,6 +360,13 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   progress.max=Number(duration)||60;progress.dataset.until=expires
   tick()
  }
+ function updateBoarding(el,alert){
+  const delta=Date.parse(el.dataset.until)-Date.now()
+  if(!Number.isFinite(delta)){el.hidden=alert.hidden=true;return}
+  const seconds=Math.ceil(Math.abs(delta)/1000),late=delta<0
+  el.textContent=(late?'−':'')+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+  el.classList.toggle('late',late);alert.hidden=!late
+ }
  function tick(){
   let expired=false
   for(const b of board.querySelectorAll('[data-bid]')){
@@ -357,8 +377,9 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   if(lastSearch&&(expired||!left(lastSearch.expires)))offers(lastSearch)
   for(const el of document.querySelectorAll('[data-until]')){
    const n=left(el.dataset.until)
+   if(el.classList.contains('boarding')){updateBoarding(el,el.closest('article').querySelector('.waitAlert'));continue}
    if(el.tagName==='PROGRESS')el.value=n
-   else el.textContent=n?Math.floor(n/60)+':'+String(n%60).padStart(2,'0'):el.classList.contains('boarding')?'0:00':'Venció'
+   else el.textContent=n?Math.floor(n/60)+':'+String(n%60).padStart(2,'0'):'Venció'
   }
  }
  let warned,notifying=false,ticker
@@ -448,8 +469,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    button(actions,'Aceptar',()=>run(()=>confirmBids([b])))
    const accept=actions.lastElementChild
    accept.dataset.bid=b.expires;accept.dataset.duration=s.bid_duration||15
-   const ms=Math.max(0,Date.parse(b.expires)-Date.now())
-   accept.animate([{backgroundSize:Math.min(100,ms/(10*accept.dataset.duration))+'% 100%'},{backgroundSize:'0% 100%'}],{duration:ms,fill:'forwards',easing:'linear'})
+   accept.style.setProperty('--remaining',Math.min(100,left(b.expires)*100/Number(accept.dataset.duration))+'%')
   }
   if(!left(s.expires)){
    automatic=false
@@ -682,7 +702,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
 }
 
 export function moto(color=''){
-  const palette={roj:'#c93532',azul:'#2969c7',verd:'#547933',amarill:'#eaae15',negr:'#313438',blanc:'#e1e3e0',naranj:'#df6524',gris:'#818789',plat:'#acb4bf',fucsia:'#d33889',morad:'#8146ac'}
+  const palette={roj:'#c93532',azul:'#2969c7',verd:'#547933',amarill:'#eaae15',negr:'#313438',blanc:'#e1e3e0',naranj:'#df6524',gris:'#818789',plat:'#acb4bf',fucsia:'#d33889',morad:'#8146ac',rosad:'#e65498'}
   const shade=Object.entries(palette).find(([k])=>color?.toLowerCase().includes(k))?.[1]||'#59743a'
   return '<svg viewBox="0 0 80 80" aria-hidden="true"><path stroke="#18211a" stroke-width="11" stroke-linecap="round" d="M18 56v8m44-8v8M40 60v11"/><rect x="9" y="10" width="62" height="52" rx="16" fill="'+shade+'" stroke="#fff" stroke-width="2"/><path fill="#ffe8bb" d="M9 19Q8 4 40 4T71 19Q40 13 9 19"/><path fill="#14201f" d="M15 39l3-17Q24 15 40 25Q56 15 62 22l3 17Q40 43 15 39"/><g fill="#fff1c7"><circle cx="21" cy="50" r="5"/><circle cx="59" cy="50" r="5"/></g><path d="M30 49q10 14 20 0" fill="'+shade+'" stroke="#ffe8bb" stroke-width="3"/><g fill="#fff"><circle cx="30" cy="33" r="3"/><circle cx="50" cy="33" r="3"/></g></svg>'
  }

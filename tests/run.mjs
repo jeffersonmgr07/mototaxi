@@ -51,6 +51,7 @@ try {
  await db.exec(readFileSync("supabase/postgis/20261231092000_verify.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261231092500_help.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261231093000_phone_review.sql","utf8"))
+ await db.exec(readFileSync("supabase/postgis/20261231185000_map_icons.sql","utf8"))
  await db.exec(readFileSync("tests/block2.sql","utf8"))
  console.log((await db.exec(readFileSync('tests/journey.sql','utf8'))).flatMap(r=>r.rows))
  await db.exec("select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false)")
