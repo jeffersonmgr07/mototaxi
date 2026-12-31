@@ -103,22 +103,43 @@ export function workspace(api,run,refresh,money,address,labels,uid){
    const pay=put('button','Continuar')
    const check=put('button','Verificar recarga');check.hidden=!localStorage.getItem(key)
    const note=put('p','');note.role='status'
+   const checkout=async data=>{
+    note.textContent='Procesando…'
+    try{
+     const result=await api('/functions/v1/recarga-live',data)
+     if(result.restricted){note.textContent='El importe no está habilitado para esta cuenta. Revisa el monto antes de continuar.';return}
+     if(result.error){
+      note.textContent=({access:'Mercado Pago no autorizó la conexión del comercio. Contacta con soporte.',limit:'Se alcanzó el límite de intentos. Espera unos minutos.',request:'Mercado Pago rechazó la solicitud de recarga. Contacta con soporte.',ledger:'No pudimos registrar la recarga. Comprueba tu saldo antes de reintentar.',link:'No se pudo validar el enlace de Mercado Pago. Contacta con soporte.'})[result.error]||'Mercado Pago no respondió. Comprueba tu saldo antes de reintentar.'
+      return
+     }
+     note.textContent=''
+     return result
+    }catch{note.textContent='No se pudo conectar con el servicio de recargas. Verifica tu conexión.'}
+   }
    pay.onclick=()=>task(async()=>{
+    note.textContent=''
     amount.oninput();if(!amount.validity.valid)return
     const confirmedCents=cents()
     if(localStorage.getItem(key)&&!await ask('Hay una recarga anterior. Verifícala antes de repetir el pago. ¿Crear otra recarga?'))return
-    if(!await ask('Vas a pagar '+money(confirmedCents)+' con dinero real para recargar tu saldo. ¿Abrir Mercado Pago?'))return
-    const result=await api('/functions/v1/recarga-live',{cents:confirmedCents,confirm:true})
-    if(result.restricted)return note.textContent='Este importe no está habilitado para tu cuenta.'
-    if(!result.url)return note.textContent='Recargas aún no habilitadas.'
+    if(!await ask('Monto a pagar · '+money(confirmedCents)+'. El saldo se acreditará cuando Mercado Pago confirme el pago.',{title:'Confirmar recarga',yes:'Ir a Mercado Pago'}))return
+    const result=await checkout({cents:confirmedCents,confirm:true,checkout:'preference'})
+    if(!result||!modal.open||!note.isConnected||key!=='mp-live:'+uid())return
+    if(!result.url)return note.textContent='Las recargas aún no están disponibles.'
+    if(!/^https:\/\/www[.]mercadopago[.]com(?:[.]pe\/checkout\/v1\/redirect\/?|(?:[.]pe)?\/mpe\/checkout\/start)[?]pref_id=[0-9]{1,20}-[a-f0-9-]{36}$/.test(result.url))return note.textContent='No se pudo validar el enlace de pago.'
     const url=new URL(result.url)
-    if(url.origin!=='https://www.mercadopago.com.pe'||url.pathname!=='/checkout/v1/redirect')throw Error()
     localStorage.setItem(key,result.ref);check.hidden=false
     if(window.Vault)window.Vault.checkout(url.href)
     else location.assign(url.href)
+    note.textContent='Cuando vuelvas, verifica el estado de tu recarga.'
    })
+   const resume=()=>{if(!document.hidden&&modal.open&&check.isConnected&&!check.hidden&&!check.disabled)check.click()}
+   document.addEventListener('visibilitychange',resume)
+   modal.addEventListener('close',()=>document.removeEventListener('visibilitychange',resume),{once:true})
    check.onclick=()=>task(async()=>{
-    const result=await api('/functions/v1/recarga-live',{ref:localStorage.getItem(key)})
+    const ref=localStorage.getItem(key)
+    if(!ref)return
+    const result=await checkout({ref})
+    if(!result||localStorage.getItem(key)!==ref)return
     if(!result.paid)return note.textContent='Todavía no hay un pago aprobado.'
     localStorage.removeItem(key);check.hidden=true;note.textContent='Recarga acreditada.'
     await refresh()

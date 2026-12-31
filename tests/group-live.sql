@@ -33,6 +33,19 @@ begin
  reset role;
  assert (select count(*) from moto.entries where identity_ref=k)=1;
  set local role authenticated;
+ k:=public.moto_market('live_order','{"cents":1000}')->>'id';
+ assert not has_function_privilege('authenticated','public.moto_credit_preference(uuid,text,int,text)','execute');
+ reset role;
+ set local role service_role;
+ assert public.moto_bind_preference(k,'12-'||k);
+ assert not public.moto_credit_preference(k,'13-'||k,1000,'12345');
+ assert not public.moto_credit_preference(k,'12-'||k,200,'12345');
+ assert public.moto_credit_preference(k,'12-'||k,1000,'12345');
+ assert public.moto_credit_preference(k,'12-'||k,1000,'12345');
+ assert not public.moto_credit_preference(k,'12-'||k,1000,'12346');
+ reset role;
+ assert (select count(*) from moto.entries where identity_ref=k)=1;
+ set local role authenticated;
  foreach n in array array[5,8,6] loop
   perform set_config('request.jwt.claim.sub',p::text,true);
   s:=public.moto_market('post',jsonb_build_object('pickup','A (-12.23000, -76.86000)','destination','B (-12.24000, -76.85000)','riders',n,'price',300))->>'id';

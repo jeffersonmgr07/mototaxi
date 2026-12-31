@@ -4,11 +4,13 @@ const env=(s:string)=>Deno.env.get(s)||''
 const refOK=(s:string)=>/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(s)
 const appId='3179654895939475'
 const validOrder=(id:string)=>/^ORD(?!TST)[A-Z0-9]{20,50}$/.test(id)
+const numericId=(s:string)=>/^[1-9][0-9]{0,19}$/.test(s)
+const prefOK=(s:string)=>/^[0-9]{1,20}-[a-f0-9-]{36}$/.test(s)
 const enc=new TextEncoder()
 async function signed(req:Request,id:string,secret:string){
  const rid=req.headers.get('x-request-id')
  const h=Object.fromEntries((req.headers.get('x-signature')||'').split(',').map(pair=>pair.trim().split('=')))
- if(!rid||!/^\d{10,13}$/.test(h.ts)||!/^[a-f0-9]{64}$/i.test(h.v1)||!validOrder(id))return false
+ if(!rid||!/^\d{10,13}$/.test(h.ts)||!/^[a-f0-9]{64}$/i.test(h.v1)||(!validOrder(id)&&!numericId(id)))return false
  const time=Number(h.ts)*(h.ts.length===10?1000:1)
  if(Math.abs(Date.now()-time)>300000)return false
  const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['verify'])
@@ -28,13 +30,33 @@ Deno.serve(async(req:Request)=>{
  const ready=token.startsWith('APP_USR-')&&secret.length>=16&&!!service
  const mp=async(path:string,data?:unknown,key?:string)=>{
   const r=await fetch('https://api.mercadopago.com'+path,{method:data?'POST':'GET',headers:{...(key?{'X-Idempotency-Key':key}:{}),Authorization:'Bearer '+token,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined,redirect:'error',signal:AbortSignal.timeout(8000)})
-  if(!r.ok)throw Error('provider')
+  if(!r.ok){
+   const category=r.status===401||r.status===403?'access':r.status===429?'limit':r.status>=500?'network':'request'
+   console.warn('checkout',data?'create':'verify',r.status,category)
+   throw Error(category)
+  }
   return r.json()
  }
  async function ledger(op:string,args:unknown){
   const r=await fetch(base+'/rest/v1/rpc/'+op,{method:'POST',headers:{apikey:service,Authorization:'Bearer '+service,'Content-Type':'application/json'},body:JSON.stringify(args)})
   if(!r.ok)throw Error('ledger')
   return (await r.json())===true
+ }
+ async function creditPayment(id:string,expected?:string){
+  if(!numericId(id))return false
+  const p=await mp('/v1/payments/'+id)
+  const ref=p.external_reference,merchant=String(p.order?.id),cents=Math.round(Number(p.transaction_amount)*100)
+  if(String(p.id)!==id||!refOK(ref)||(expected&&expected!==ref)||!numericId(merchant)||
+     p.live_mode!==true||p.status!=='approved'||p.status_detail!=='accredited'||p.currency_id!=='PEN'||
+     !Number.isSafeInteger(cents)||cents<200||cents>50000||Number(p.transaction_amount)!==cents/100||
+     Number(p.transaction_amount_refunded??0)!==0||p.refunds?.length)return false
+  const order=await mp('/merchant_orders/'+merchant)
+  const preference=order.preference_id
+  if(!prefOK(preference)||order.external_reference!==ref||String(order.id)!==merchant||
+    !order.payments?.some((item:{id:number,status:string})=>String(item.id)===id&&item.status==='approved'))return false
+  const owner=await mp('/users/me')
+  if(!owner.id||String(owner.id)!==String(p.collector_id)||!preference.startsWith(owner.id+'-'))return false
+  return ledger('moto_credit_preference',{ref,preference,paid:cents,provider_payment:id})
  }
  async function settle(id:string,expected?:string){
   if(!validOrder(id))return false
@@ -55,6 +77,7 @@ Deno.serve(async(req:Request)=>{
    const id=(url.searchParams.get('data.id')||'').toUpperCase()
    if(!ready||!await signed(req,id,secret))return reply({},401)
    const event=await req.json()
+   if(event.type==='payment'&&event.live_mode===true&&String(event.data?.id)===id)await creditPayment(id)
    if(event.type==='order'&&event.live_mode===true&&String(event.data?.id).toUpperCase()===id)await settle(id)
    return reply({received:true})
   }
@@ -65,20 +88,46 @@ Deno.serve(async(req:Request)=>{
   if(!user.ok)return reply({},401)
   const {id,email}=await user.json()
   if(!id)return reply({},401)
-  const {ref,cents,confirm}=await req.json()
+  const {ref,cents,confirm,checkout}=await req.json()
   if(!ready)return reply({enabled:false})
   if(ref?!refOK(ref):(!Number.isInteger(cents)||cents<minimum()||cents>50000||confirm!==true))return reply({},400)
   const rpc=await fetch(base+'/rest/v1/rpc/moto_market',{method:'POST',headers:auth,body:JSON.stringify(ref?{op:'live_status',data:{ref}}:{op:'live_order',data:{cents}})})
-  if(!rpc.ok)return reply({restricted:true})
+  if(!rpc.ok){
+   const err=await rpc.json().catch(()=>({}))
+   if(err.code==='42501')return reply({restricted:true})
+   return reply({error:err.code==='P0001'?'limit':'ledger'})
+  }
   const order=await rpc.json()
   if(order.driver!==id||!refOK(order.id))return reply({},403)
   if(ref){
    if(order.payment_id)return reply({paid:true})
+   if(order.mp_preference){
+    const results=await mp('/v1/payments/search?external_reference='+encodeURIComponent(ref)+'&status=approved&limit=5')
+    for(const payment of results.results||[])if(await creditPayment(String(payment.id),ref))return reply({paid:true})
+    return reply({paid:false})
+   }
    return reply({paid:!!order.mp_order_id&&await settle(order.mp_order_id,ref)})
   }
   if(!email||order.cents!==cents)return reply({},400)
   const back='https://app.motodriver.lat/recarga.html'
   const amount=(order.cents/100).toFixed(2)
+  if(checkout==='preference'){
+   const pref=await mp('/checkout/preferences',{
+    external_reference:order.id,
+    items:[{id:order.id,title:'MotoDriver · Recarga de saldo',currency_id:'PEN',quantity:1,unit_price:order.cents/100}],
+    back_urls:{success:back,pending:back,failure:back},auto_return:'approved',
+    notification_url:base+'/functions/v1/recarga-live?source_news=webhooks',
+    expires:true,expiration_date_to:new Date(Date.now()+30*60000).toISOString()
+   },order.id)
+   const target=new URL(pref.init_point)
+   const permitted=target.origin==='https://www.mercadopago.com.pe'&&['/checkout/v1/redirect','/checkout/v1/redirect/','/mpe/checkout/start'].includes(target.pathname)||
+    target.origin==='https://www.mercadopago.com'&&target.pathname==='/mpe/checkout/start'
+   if(!permitted||target.username||target.password||target.search!=='?pref_id='+pref.id||target.hash||
+      !prefOK(pref.id)||pref.external_reference!==order.id||!pref.collector_id||!pref.id.startsWith(pref.collector_id+'-')||
+      (pref.site_id&&pref.site_id!=='MPE'))return reply({error:'link'})
+   if(!await ledger('moto_bind_preference',{ref:order.id,preference:pref.id}))return reply({error:'ledger'})
+   return reply({url:target.href,ref:order.id})
+  }
   const created=await mp('/v1/orders',{
    type:'online',processing_mode:'manual',total_amount:amount,external_reference:order.id,
    payer:{email},items:[{title:'Moto Driver · Recarga de saldo',quantity:1,unit_price:amount}],
@@ -89,5 +138,9 @@ Deno.serve(async(req:Request)=>{
      created.currency!=='PEN'||String(created.integration_data?.application_id)!==appId)return reply({},502)
   if(!await ledger('moto_bind_order',{ref:order.id,provider_id:created.id}))return reply({},502)
   return reply({url:link,ref:order.id})
- }catch{return reply({},502)}
+ }catch(err){
+  if(hook)return reply({},502)
+  const code=err instanceof Error?err.message:'network'
+  return reply({error:['access','limit','request','ledger'].includes(code)?code:'network'})
+ }
 })
