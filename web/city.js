@@ -281,10 +281,12 @@ export function city({account,request,history,native,quote,plan}){
   request(encode(pickup),encode(dest),riders)
  }
  function list(title){
+  $('list').classList.toggle('accountList',['Mis direcciones','Notificaciones'].includes(title))
   $('listTitle').textContent=title;$('items').replaceChildren()
   if(!$('list').open)$('list').showModal()
   return $('items')
  }
+ $('listMenu').onclick=()=>{$('list').close();$('menu').click()}
  $('closeList').onclick=()=>$('list').close()
  function addresses(){
   const box=list('Mis direcciones')

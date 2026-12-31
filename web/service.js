@@ -54,22 +54,13 @@ export function community(api,run,home){
   }
  }
  async function course(){
-  const box=$('lessons'),p=await rpc('course')
+  const box=$('lessons')
   box.replaceChildren()
-  if(!p.year){box.textContent='Próxima temporada pendiente.';return}
-  put(box,'p',p.year+' · '+p.count+' de '+p.minimum+' valoraciones. Meta de prueba de '+p.floor+' estrellas o más en cada viaje y todos los tutoriales completos. Sin premios activos.')
-  for(const l of p.lessons||[]){
-   const d=put(box,'article','','lesson')
-   put(d,'h3',(l.done?'✓ ':'')+l.title);put(d,'p',l.body.slice(0,95)+(l.body.length>95?'…':''))
-   put(d,'button','Ver tutorial').onclick=()=>{
-    const viewer=put(document.body,'dialog','','mdDialog')
-    put(viewer,'h2',l.title);put(viewer,'p',l.body)
-    put(viewer,'button','Volver').onclick=()=>viewer.close()
-    viewer.onclose=()=>viewer.remove();viewer.showModal()
-   }
-   if(!l.done)put(d,'button','Marcar como leído').onclick=()=>run(async()=>{await rpc('learn',{lesson:l.id});await course()})
-  }
-  if(!p.lessons)put(box,'small','Tutoriales en preparación.')
+  put(box,'h3','¡Tu esfuerzo merece grandes recompensas!')
+  put(box,'p','Muy pronto podrás participar en nuestro Programa de Buenos Conductores y acceder a beneficios y recompensas.')
+  put(box,'p','Los mejores conductores podrían tener la oportunidad de ganar una mototaxi nueva y equipada.')
+  put(box,'b','¡Sigue brindando un excelente servicio!')
+  put(box,'p','Próximamente anunciaremos las condiciones y beneficios del programa.')
  }
  $('academy').ontoggle=()=>{if($('academy').open)run(course)}
  return {pending,clear}

@@ -18,7 +18,7 @@ export function workspace(api,run,refresh,money,address,labels,uid){
   }
   const close=put('button','×',bar);close.className='roundX';close.setAttribute('aria-label','Cerrar')
   close.onclick=()=>{modal.close();if(view!=='topUp')document.getElementById('goMap').click()}
-  put('h2',({passengerHistory:'Historial de viajes',history:'Historial de servicios',earnings:'Mis ingresos',topUp:'Recargar saldo'})[view])
+  put('h2',({passengerHistory:'Historial de viajes',history:'Historial de servicios',earnings:'Mis ingresos',topUp:'Recargar saldo'})[view],bar)
   const content=put('div','Cargando…')
   modal.showModal()
   const task=fn=>run(async()=>{
@@ -45,9 +45,28 @@ export function workspace(api,run,refresh,money,address,labels,uid){
    }
    if(view==='earnings'){
     const s=await rpc('earnings')
-    content.textContent=s.count+' servicios completados'
-    for(const [title,n] of [['Neto de hoy',s.today],['Total de tarifas',s.gross],['Comisiones',s.fees],['Total neto',s.gross-s.fees]]){
-     const row=put('article',title,content);put('b',money(n),row)
+    content.textContent='Ingresos generados · No acredita liquidaciones'
+    for(const [title,n] of [['Servicios completados',s.count],['Neto de hoy',s.today],['Total de tarifas',s.gross],['Comisiones',s.fees],['Total neto',s.gross-s.fees]]){
+     const row=put('article',title,content);put('b',title==='Servicios completados'?n+(n===1?' servicio':' servicios'):money(n),row)
+     const details=put('details','',row);put('summary','Ver detalles',details)
+     const list=put('div','',details),more=put('button','Ver más',details)
+     let offset=0,loading=false,done=false
+     const day=d=>new Date(d).toLocaleDateString('es-PE',{timeZone:'America/Lima'})
+     async function load(){
+      if(loading||done)return
+      loading=true;more.disabled=true
+      try{
+       const page=await rpc('history',{offset})
+       for(const t of page){
+        if(t.status!=='completed'||(title==='Neto de hoy'&&day(t.updated_at||t.created_at)!==day(Date.now())))continue
+        const amount=title==='Comisiones'?money(t.fee):title==='Total de tarifas'?money(t.fare):money(t.fare)+' − '+money(t.fee)+' = '+money(t.fare-t.fee)
+        put('p',day(t.updated_at||t.created_at)+' · '+address(t.destination)+' · '+amount,list)
+       }
+       offset+=page.length;done=page.length<30;more.hidden=done
+       if(done&&!list.childElementCount)put('p','Sin servicios para este período.',list)
+      }catch{more.textContent='Reintentar'}finally{more.disabled=false;loading=false}
+     }
+     details.ontoggle=()=>{if(details.open&&!offset)load()};more.onclick=load
     }
     return
    }
