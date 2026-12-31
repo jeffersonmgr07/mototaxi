@@ -1,3 +1,4 @@
+import re
 from playwright.sync_api import sync_playwright
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import threading,os
@@ -11,7 +12,7 @@ with sync_playwright() as p:
  t=b.new_page(viewport={'width':390,'height':844})
  t.set_default_timeout(10000)
  errors=[];t.on('pageerror',lambda e:errors.append(str(e)))
- t.route('https://**',lambda r:r.abort())
+ t.route(re.compile(r'^https://.*'),lambda r:r.abort())
  t.route('**/piloto.js',lambda r:r.fulfill(body="""
 import {market} from './market.js'
 import {city} from './city.js'
@@ -93,7 +94,7 @@ with sync_playwright() as p:
    t.set_default_timeout(6000)
    errors=[];t.on('pageerror',lambda e:errors.append(str(e)))
    t.add_init_script("Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:cb=>cb({timestamp:Date.now(),coords:{latitude:-12.23,longitude:-76.86,accuracy:10}})}});window.Vault={role:()=>'%s'};window.signed=%s"%(role,str(signed).lower()))
-   t.route('https://**',lambda r:r.abort())
+   t.route(re.compile(r'^https://.*'),lambda r:r.abort())
    t.route('**/session.js',lambda r:r.fulfill(content_type='application/javascript',body="""
 export const native=true,checked=x=>x,callback='',options={},settings={},call=()=>{},bindProfile=()=>{},doLogin=()=>{}
 export const auth={initialize:async()=>({}),onAuthStateChange:()=>{},getSession:async()=>({session:window.signed?{access_token:'dummy',user:{id:'dummy'}}:null})}
@@ -163,7 +164,7 @@ with sync_playwright() as p:
     calls.append('password')
     return route.fulfill(status=400,json={'error_code':'invalid_credentials','message':'Invalid login credentials'},headers=headers)
    route.abort()
-  t.route('https://**',mock)
+  t.route(re.compile(r'^https://.*'),mock)
   t.goto('http://127.0.0.1:%d/piloto.html?role=%s'%(srv.server_port,role))
   t.locator('#changeLogin').click()
   assert t.locator('#country').input_value()=='PE'
