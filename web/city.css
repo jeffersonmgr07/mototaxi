@@ -414,3 +414,40 @@ body.inRide #panel #board:not([hidden]){position:relative;inset:auto;max-height:
 body.inRide #panel #live{width:100%;max-width:640px;margin-inline:auto}
 body.inRide #panel #tripMap{height:clamp(210px,35svh,360px)}
 @media(prefers-reduced-motion:no-preference){.leaflet-marker-icon.nearMoto{transition:transform 1.3s linear}.leaflet-zoom-anim .nearMoto{transition:none}}
+/* Diálogos y formularios compartidos */
+.touchMode :is(button,a,summary,select):focus{outline:none!important}
+:where(body:not(.touchMode)) :is(button,summary,select,a):focus-visible{outline:3px solid #218652;outline-offset:2px}
+dialog:is(.mdPrompt,.reviewSheet,.mdDialog,#contactDialog,#cancelSheet,#driverSheet:not(.fullPage)){position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(92vw,430px);height:fit-content;max-height:88dvh;padding:0 18px 20px;border:0;border-radius:22px;overflow:auto;overscroll-behavior:contain;background:white;color:#152820}
+dialog .careBar{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:4;margin:0 -18px 16px;padding:12px 16px;background:#123f30;color:white}
+dialog .careBar h2,#driverSheet .careBar h2{margin:0;line-height:1.22;color:white;text-align:left;font-size:18px;flex:1}
+dialog .careBar button.roundX,#driverSheet .careBar button.roundX{position:static;flex:0 0 40px;min-height:40px;height:40px;width:40px;font:26px/1 system-ui;padding:0;margin:0;border:0;border-radius:50%;background:#ffffff24;color:white}
+dialog .contactNote{text-align:center;background:#eef6ee;border-radius:16px;padding:14px}
+.contactNote a{justify-content:center;gap:8px}
+.contactNote svg{width:24px;height:24px}
+dialog.mdPrompt input:not([type=checkbox],[type=file]),#driverSheet select{display:block;width:100%;box-sizing:border-box;min-width:0;padding:13px;font-size:16px;border:1px solid #dce7dc;border-radius:14px;background:#f4f7f3}
+select{appearance:none;cursor:pointer}
+.pickList{overflow:auto;max-height:54dvh}
+.pickList button.alt{text-align:left;background:#f2f7f2;color:#1f362a;white-space:normal}
+.pickList button[aria-pressed=true],.pickList button:hover{color:white;background:#15543a}
+.phoneRow{grid-template-columns:max(26.4%,94px) minmax(0,1fr);align-items:center}
+#profile .phoneRow :is(#country,#mobile){height:50px;margin:0;padding:0 8px}
+#profile .phoneRow #country{font-size:12px;text-overflow:ellipsis;direction:rtl;text-align:center;padding:0 3px}
+#profile #photo{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#profile #portraitBox label>span{display:block;pointer-events:none}
+#personal[open]>summary{display:flex;align-items:center;justify-content:space-between;text-align:left}
+#personal .miniEdit{width:auto;min-height:38px;margin:0;padding:8px 13px;background:#e1f3de;color:#15442e;font-size:14px}
+#profileRead,#payInfo{border:1px solid #e1ebdf;border-radius:18px;padding:16px;margin:16px 0;overflow-wrap:anywhere}
+#profileRead img,.unitAvatar{display:block;width:72px;height:72px;border-radius:50%;object-fit:cover;margin:0 auto 14px}
+.unitAvatar svg{width:100%;height:100%}
+#profileRead button{font-size:14px}
+#payInfo .between{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#payInfo h3{font-size:17px;margin:0}
+#driverSheet .historyActions{display:flex;gap:8px}
+#driverSheet .historyActions button{flex:1;min-width:0;height:auto;white-space:normal;padding:10px 4px;font-size:13px;line-height:1.25}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0}
+.metrics div{background:white;border-radius:15px;padding:12px}
+.metrics div:last-child{background:#123f30;color:white}
+#driverSheet .metrics b{display:block;font-size:19px;margin-top:6px;color:inherit}
+#driverSheet .metrics small{color:inherit}
+.incomeList section{padding:12px 0;border-top:1px solid #dce3db;font-size:14px;line-height:1.6}
+.incomeList .chip{margin-right:4px}

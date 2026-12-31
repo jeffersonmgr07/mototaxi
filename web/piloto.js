@@ -1,3 +1,4 @@
+import {profileMode as showProfile} from './ui.js'
 import {safety,vehicle,operations} from './care.js'
 import {workspace} from './driver.js'
 import {market,moto} from './market.js'
@@ -70,7 +71,7 @@ function reset(){
  document.body.dataset.screen='login'
  exchange.reset()
  clearInterval(watch);social.clear();el('ratings').replaceChildren()
- el('avatar').removeAttribute('src');el('lessons').replaceChildren()
+ el('profileRead').replaceChildren();el('payInfo').replaceChildren();el('avatar').removeAttribute('src');el('lessons').replaceChildren()
  token='';userId=''; trip=null;el('carePanel').replaceChildren();el('emergency').replaceChildren();el('vehicleCard').replaceChildren()
  el('login').hidden=el('try').hidden=false;step(false); el('account').hidden=el('panel').hidden=true;el('queue').replaceChildren();el('fields').replaceChildren()
  for(const id of ['pin','route','name','msg','available','held']) el(id).textContent=''
@@ -129,7 +130,7 @@ async function update(action='view',a='',b='',id=trip){
  el('held').hidden=!(s.held>0);el('held').textContent=s.held>0?'Retenido '+money(s.held):''
  el('apply').hidden=true
  el('accept').hidden=s.application!=='approved'
- el('application').textContent=({submitted:'En revisión. Bono pendiente de aprobación.',approved:'Conductor de prueba aprobado.',suspended:'Cuenta suspendida.',rejected:'Solicitud rechazada.'})[s.application]||'Requiere aprobación del operador.'
+ el('application').textContent=({submitted:'En revisión. Bono pendiente de aprobación.',approved:'Conductor aprobado.',suspended:'Cuenta suspendida.',rejected:'Solicitud rechazada.'})[s.application]||'Requiere aprobación del operador.'
  if(fixed==='driver'&&['driver','trip'].includes(document.body.dataset.screen))account(open?'trip':'driver')
  document.body.classList.toggle('inRide',!!open&&s.status!=='requested')
  if(open&&s.status!=='requested'&&document.body.dataset.screen!=='trip')account('trip')
@@ -231,18 +232,43 @@ window.addEventListener('dispatchOpen',()=>{
  else if(!el('board').hidden)account('market')
 })
 el('sectionMenu').onclick=()=>el('menu').click()
-function profileMode(){
- const driver=driving&&el('consent').checked
- const edit=el('editPerson'),payment=el('editPayment')
- edit.hidden=payment.hidden=!driver
- const lock=(ids,disabled)=>{for(const id of ids)el(id).disabled=disabled}
- const details=['mobile','country','optPhone','photo','removePhoto','gender']
- lock(details,driver);lock(['yape','plin'],driver)
- el('first').readOnly=el('last').readOnly=driver&&el('evidence').hidden
- edit.querySelector('button').onclick=()=>{lock(details,false);el('mobile').focus()}
- payment.onclick=()=>{lock(['yape','plin'],false);el('yape').focus()}
- el('defaultMoto').innerHTML=driver?moto():''
- if(!driver)el('vehicleCard').replaceChildren()
+function profileMode(){showProfile(driving,rpc,moto,verifyPhone)}
+async function verifyPhone(dialog,add){
+ const d=dialog('Verificar celular')
+ const status=add(d,'p','Consultando métodos disponibles…')
+ d.showModal()
+ const call=body=>api('/functions/v1/verificar-celular',body)
+ try{
+  const channels=await call({action:'options'})
+  status.textContent='Puedes solicitar la revisión de tu número a administración.'
+  if(channels.manual)add(d,'a','Solicitar revisión por WhatsApp').href='https://wa.me/'+channels.manual
+  for(const channel of channels.available){
+   const send=add(d,'button',channel==='sms'?'Enviar por SMS':'Enviar por WhatsApp')
+   send.onclick=async()=>{
+    send.disabled=true
+    try{
+     const result=await call({action:'send',channel})
+     if(!result.sent)throw Error()
+     d.querySelector('form')?.remove()
+     status.textContent='Ingresa el código de seis dígitos. Vence en cinco minutos.'
+     const form=add(d,'form'),code=add(form,'input')
+     code.inputMode='numeric';code.autocomplete='one-time-code';code.pattern='[0-9]{6}';code.required=true;code.maxLength=6
+     const check=add(form,'button','Verificar')
+     form.onsubmit=async e=>{
+      e.preventDefault();check.disabled=true
+      try{
+       const r=await call({action:'check',code:code.value,id:result.id})
+       if(!r.verified)throw Error()
+       if(d.open){el('verified').textContent='Verificado';d.close();profileMode()}
+      }catch{status.textContent='Código incorrecto o vencido. Revisa el número e intenta nuevamente.'}
+      finally{check.disabled=false}
+     }
+     code.focus()
+    }catch{status.textContent='No se pudo enviar. Espera un minuto antes de reintentar.'}
+    setTimeout(()=>send.disabled=false,60000)
+   }
+  }
+ }catch{status.textContent='No se pudo consultar la verificación. Puedes solicitar revisión administrativa.'}
 }
 async function single(op){
  if(!token)return false

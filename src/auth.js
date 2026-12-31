@@ -151,12 +151,13 @@ export function bindProfile(run,refresh){
  })
  const regions=new Intl.DisplayNames(['es'],{type:'region'})
  const choices=countries.map(([iso,dial,pattern])=>({iso,dial,name:regions.of(iso),valid:new RegExp('^('+pattern+')$')})).sort((a,b)=>a.name.localeCompare(b.name,'es'))
- for(const c of choices)el('country').add(new Option(c.name+'  +'+c.dial,c.iso))
+ for(const c of choices)el('country').add(new Option(String.fromCodePoint(...Array.from(c.iso,l=>127397+l.charCodeAt(0)))+' '+c.name+'  +'+c.dial,c.iso))
  el('country').value='PE'
  el('profile').onsubmit=e=>{e.preventDefault();run(async()=>{
   const region=choices.find(c=>c.iso===el('country').value)
   if(!region?.valid.test(el('mobile').value)||region.dial.length+el('mobile').value.length>15)return 'Revisa el celular y el país seleccionado.'
-  await request('/rest/v1/rpc/moto_market',{op:'profile',data:{country:region.iso,gender:el('wallet').hidden?undefined:el('gender').value,city:el('locality').value,share:el('optPhone').checked,share_active:el('optPhone').checked,avatar:el('avatar').getAttribute('src'),yape:el('yape').value,plin:el('plin').value,first:el('first').value,last:el('last').value,phone:'+'+region.dial+el('mobile').value,accept:el('consent').checked}})
+  await request('/rest/v1/rpc/moto_market',{op:'profile',data:{country:region.iso,gender:el('wallet').hidden?undefined:el('gender').value,city:el('locality').value,share:el('optPhone').checked,share_active:el('optPhone').checked,avatar:el('avatar').getAttribute('src'),personal_only:true,first:el('first').value,last:el('last').value,phone:'+'+region.dial+el('mobile').value,accept:el('consent').checked}})
+  el('profile').closest('dialog')?.close('saved')
   await refresh()
  })}
  el('filter').oninput=queue
@@ -212,7 +213,7 @@ export async function renderAccount(driver){
  el('gender').value=prefs.gender||'N'
  el('mobile').value=c?.phone?.slice(1+region[1].length)||''
  el('consent').checked=!!c
- el('verified').textContent=({verified:'Celular verificado',pending:'Celular sin verificar. Si autorizas compartirlo, se indicará que está pendiente de verificación.',changing:'Cambio pendiente de verificar',rejected:'Celular observado'})[c?.verification]||'Dato de contacto. Google no verifica este número.'
+ el('verified').textContent=({verified:'Verificado',changing:'Sin verificar',rejected:'Observado',pending:'Sin verificar',review:'En revisión'})[c?.verification]||'Sin verificar'
  el('notice').textContent=!c?'':!tester?'Confirma tu correo y guarda el perfil para solicitar viajes.':''
  el('onboard').hidden=!c||!driver
  el('progress').textContent=(({pending_review:'En revisión',approved:'Aprobado',corrections_required:'Por corregir',rejected:'Rechazado',draft:'Borrador'})[f?.state]||'Nueva solicitud')+' '+(f?.reason||'')

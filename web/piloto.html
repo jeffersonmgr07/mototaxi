@@ -109,8 +109,9 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <div id="account" hidden>
 <div class="line"><strong id="name"></strong><a href="#" id="logout">Salir</a></div>
 <form id="newPassword" hidden><label>Nueva contraseña<input type="password" id="replacement" autocomplete="new-password" minlength="12" required></label><button>Guardar contraseña</button></form>
-<details id="personal"><summary>Mi perfil</summary>
-<form id="profile"><div id="editPerson" hidden><h3>Datos personales</h3><button type="button" class="alt">Editar datos personales</button></div>
+<details id="personal"><summary>Mi perfil<button id="editPerson" class="miniEdit" type="button" hidden>Editar datos</button></summary>
+<section id="profileRead" hidden></section><section id="payInfo" hidden></section>
+<form id="profile">
 <div id="portraitBox"><label aria-label="Cambiar foto"><i id="defaultMoto"></i><img id="avatar" alt="" hidden><span>+</span><input id="photo" type="file" accept="image/jpeg,image/png"></label></div>
 <button class="plain" id="removePhoto" type="button" hidden>Quitar foto</button>
 <label>Nombres<input id="first" required maxlength="48" autocomplete="given-name"></label>
@@ -119,13 +120,11 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <input type="hidden" id="locality" value="Lima">
 <label>Celular de contacto</label><div class="phoneRow"><select id="country" aria-label="Código de país"></select><input id="mobile" type="tel" aria-label="Celular" autocomplete="tel-national" inputmode="numeric" pattern="[0-9]{4,14}" maxlength="14" required></div>
 <small id="verified">Tu celular no se usará para recuperar la cuenta.</small>
-<label><input type="checkbox" id="optPhone"> Autorizo compartir mi propio número, incluso si está pendiente de verificación, con la otra persona asignada para llamadas y WhatsApp desde la aceptación hasta finalizar o cancelar el viaje.</label>
+<label><input type="checkbox" id="optPhone"> Autorizo compartir mis datos de contacto con el pasajero o conductor asignado para coordinar el servicio solicitado.</label>
 <div id="wallet"><label>Género<select id="gender"><option value="N">Prefiero no decirlo</option><option value="F">Femenino</option><option value="M">Masculino</option></select></label>
-<b class="chip">Información para recibir mis ingresos</b><p>El pasajero verá estos números para pagarte durante el servicio. Deja en blanco los que no quieras compartir.</p>
-<button id="editPayment" class="alt" type="button" hidden>Editar datos para pagos</button><label>Yape<input id="yape" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label>
+</div><div hidden><label>Yape<input id="yape" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label>
 <label>Plin<input id="plin" inputmode="numeric" pattern="9[0-9]{8}" maxlength="9"></label></div>
-<p>Entorno de ensayo sin viajes ni cobros reales. Guardamos tus datos en Supabase para gestionar el perfil, contacto y acceso al servicio. Solo el equipo autorizado revisa expedientes. Usa datos de ensayo.</p>
-<label><input type="checkbox" id="consent" style="width:auto" required> Acepto estas condiciones de prueba y el uso descrito de mis datos.</label><button>Guardar perfil</button></form><div id="vehicleCard"></div></details>
+<label><input type="checkbox" id="consent" style="width:auto" required> Acepto las condiciones del servicio y el tratamiento de mis datos personales exclusivamente para los fines relacionados con el funcionamiento de MotoDriver.</label><button>Guardar perfil</button></form><div id="vehicleCard"></div></details>
 <details id="security"><summary>Seguridad</summary><article class="careCard" id="emergency"></article><input type="hidden" id="emergencyPhone">
 <button id="lock" hidden></button>
 <div id="keys" hidden><button id="addKey">Registrar llave de acceso</button><div id="keyList"></div></div>

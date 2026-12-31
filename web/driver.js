@@ -108,7 +108,7 @@ export function workspace(api,run,refresh,money,address,labels,uid){
     if(localStorage.getItem(key)&&!await ask('Hay una recarga anterior. Verifícala antes de repetir el pago. ¿Crear otra recarga?'))return
     if(!await ask('Vas a pagar '+money(cents())+' con dinero real para recargar tu saldo. ¿Abrir Mercado Pago?'))return
     const result=await api('/functions/v1/recarga-live',{cents:cents(),confirm:true})
-    if(result.restricted)return note.textContent='Se requiere un expediente aprobado y una unidad habilitada fuera del piloto.'
+    if(result.restricted)return note.textContent='Este importe no está habilitado para tu cuenta.'
     if(!result.url)return note.textContent='Recargas aún no habilitadas.'
     const url=new URL(result.url)
     if(url.origin!=='https://www.mercadopago.com.pe'||url.pathname!=='/checkout/v1/redirect')throw Error()
