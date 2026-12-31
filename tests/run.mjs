@@ -43,6 +43,7 @@ try {
  await db.exec(readFileSync("supabase/postgis/20261230191000_minimum.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261230192000_groups.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261230193000_support.sql","utf8"))
+ await db.exec(readFileSync("supabase/postgis/20261231070000_continuity.sql","utf8"))
  console.log((await db.exec(readFileSync('tests/journey.sql','utf8'))).flatMap(r=>r.rows))
  await db.exec("select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false)")
  const approval=readFileSync('tests/files.mock.sql','utf8').replace("assert public.mototaxi('view')->>'available'='1000';",`
@@ -57,6 +58,7 @@ try {
  perform set_config('request.jwt.claim.sub',u::text,true);
  assert public.moto_market('my_data')->'emergency'='null'::jsonb;
  begin perform public.moto_market('cases');raise exception 'ACL';exception when insufficient_privilege then null;end;
+ ${readFileSync('tests/care.sql','utf8')}
  `)
  console.log('Final approval and fleet', (await db.exec(approval)).flatMap(r=>r.rows))
  console.log((await db.exec(readFileSync("tests/group-live.sql","utf8"))).flatMap(r=>r.rows))

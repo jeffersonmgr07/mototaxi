@@ -39,9 +39,16 @@ begin
   foreach d in array drivers[1:(n+2)/3] loop
    perform set_config('request.jwt.claim.sub',d::text,true);
    assert jsonb_array_length(public.moto_market('requests','{"near":true,"expand":true,"lat":-12.23,"lon":-76.86}'))=1;
+   for i in 1..2 loop
+    perform public.moto_market('presence',jsonb_build_object('viewing',s,'near',true,'expand',true,'lat',-12.23,'lon',-76.86,'age',100));
+   end loop;
+   perform set_config('request.jwt.claim.sub',p::text,true);
+   assert public.moto_market('options')->>'viewers'='1';
+   perform set_config('request.jwt.claim.sub',d::text,true);
    perform public.moto_market('bid',jsonb_build_object('id',s,'price',300));
   end loop;
   perform set_config('request.jwt.claim.sub',p::text,true);
+  assert public.moto_market('options')->>'viewers'='0';
   select jsonb_agg(b->>'id') into bids from jsonb_array_elements(public.moto_market('options')->'bids') b;
   for i in 0..jsonb_array_length(bids)-1 loop
    for j in 1..2 loop
