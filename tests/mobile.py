@@ -188,11 +188,20 @@ export async function renderAccount(){
  return true
 }
 window.fetch=async(url,opts)=>{
+ if(url.startsWith('https://api.mercadopago.com/platforms/pci/yape/v1/payment?public_key=')){
+  const b=JSON.parse(opts.body)
+  if(b.otp!=='012345'||b.phoneNumber!=='900000000'||opts.credentials!=='omit')throw Error('invalid tokenization')
+  window.tokens=(window.tokens||0)+1
+  return Response.json({live_mode:true,id:'mock-token-only',client_id:'3179654895939475',site_id:'MPE'})
+ }
  if(url.endsWith('/functions/v1/recarga-live')){
   const data=JSON.parse(opts.body)
-  if(data.ref)return Response.json({paid:true})
-  if(data.cents!==200||data.checkout!=='preference'||!data.confirm)return Response.json({restricted:true})
-  return Response.json({ref:'mock',url:'https://www.mercadopago.com.pe/checkout/v1/redirect?pref_id=12-11111111-1111-4111-8111-111111111111'})
+  if(opts.body.includes('012345'))throw Error('OTP leaked to server')
+  if(data.ref&&!data.checkout)return Response.json({paid:true})
+  if(data.cents!==200||data.checkout!=='yape'||!data.confirm)return Response.json({restricted:true})
+  if(!data.ref)return Response.json({ref:'mock',publicKey:'public-test'})
+  if(data.yapeToken!=='mock-token-only'||data.phone!=='900000000')throw Error('invalid Yape order')
+  return Response.json({paid:false})
  }
  const op=JSON.parse(opts.body||'{}').op
  if(op==='pending'&&window.Vault.role()==='passenger'&&!window.rated)return Response.json([{id:'sample',destination:'Plaza de Armas',passenger:true}])
@@ -254,17 +263,21 @@ window.fetch=async(url,opts)=>{
      t.locator('#checkOffers').click()
      t.get_by_text('No se aceptan servicios').wait_for()
      t.locator('#topUp').click()
-     t.locator('#driverSheet input').wait_for()
+     t.get_by_label('Monto en soles',exact=True).wait_for()
      t.evaluate("window.Vault.checkout=url=>window.fakeLink=url;Date.now=()=>Date.parse('2026-12-31T18:00:00Z')")
-     t.locator('#driverSheet input').fill('10')
-     t.get_by_text('Continuar',exact=True).click()
-     t.get_by_text('Ir a Mercado Pago',exact=True).click()
+     t.get_by_label('Monto en soles',exact=True).fill('10')
+     t.get_by_label('Celular afiliado a Yape',exact=True).fill('900000000')
+     code=t.get_by_label('Código de aprobación',exact=True)
+     code.fill('012345')
+     t.locator('#driverSheet').get_by_text('Pagar',exact=True).click()
      t.get_by_text('El importe no está habilitado',exact=False).wait_for()
-     t.locator('#driverSheet input').fill('2')
-     t.get_by_text('Continuar',exact=True).click()
-     t.get_by_text('Ir a Mercado Pago',exact=True).click()
-     t.wait_for_function("window.fakeLink?.includes('?pref_id=12-')")
-     assert 'no está habilitado' not in t.locator('#driverSheet').inner_text()
+     assert code.input_value()==''
+     t.get_by_label('Monto en soles',exact=True).fill('2')
+     code.fill('012345')
+     t.locator('#driverSheet').get_by_text('Pagar',exact=True).click()
+     t.get_by_text('Pago sin confirmar.',exact=False).wait_for()
+     assert t.evaluate('!window.fakeLink && window.tokens===1 && !JSON.stringify(localStorage).includes("012345")')
+     assert not t.locator('#driverSheet').get_by_text('Pagar',exact=True).is_visible()
      t.get_by_text('Verificar recarga',exact=True).click()
      t.get_by_text('Recarga acreditada.',exact=True).wait_for()
    assert not errors,errors

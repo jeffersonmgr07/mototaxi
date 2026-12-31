@@ -6,12 +6,17 @@ global.Deno={serve:f=>handler=f,env:{get:k=>env[k]}}
 require('node:vm').runInThisContext(require('esbuild').buildSync({entryPoints:['supabase/functions/recarga-live/index.ts'],write:false}).outputFiles[0].text)
 const oid='ORD01JQ4S4KY8HWQ6NA5PXB65B3D3'
 const payment={id:oid,external_reference:ref,status:'processed',status_detail:'accredited',user_id:12,currency:'PEN',country_code:'PER',total_amount:'10.00',total_paid_amount:'10.00',live_mode:true,integration_data:{application_id:'3179654895939475'}}
+let unbound=false,submitted=0,lastCents=1000
 let bound=false,blocked=false,badHost=false,preferenceCredits=0
 const preference='12-'+ref
 const paid={id:12345,live_mode:true,status:'approved',status_detail:'accredited',currency_id:'PEN',transaction_amount:2,external_reference:ref,collector_id:12,order:{id:777}}
 global.fetch=async(url,opts)=>{
  if(url.endsWith('/user'))return Response.json({id:'driver',email:'driver@example.invalid'})
- if(url.endsWith('/moto_market'))return Response.json({driver:'driver',id:ref,cents:JSON.parse(opts.body).data.cents,mp_order_id:bound?null:oid,mp_preference:bound?preference:null})
+ if(url.endsWith('/moto_market')){
+  lastCents=JSON.parse(opts.body).data.cents??lastCents
+  return Response.json({driver:'driver',id:ref,created_at:new Date(Date.now()-5000).toISOString(),cents:lastCents,mp_order_id:bound||unbound?null:oid,mp_preference:bound?preference:null})
+ }
+ if(url.includes('/v1/orders?'))return Response.json({data:[payment]})
  if(url.endsWith('/checkout/preferences')){
   if(blocked)return new Response(null,{status:403})
   const b=JSON.parse(opts.body)
@@ -29,6 +34,14 @@ global.fetch=async(url,opts)=>{
   preferenceCredits++;return Response.json(true)
  }
  if(url.endsWith('/v1/orders')){
+  const o=JSON.parse(opts.body)
+  if(o.processing_mode==='automatic'){
+   submitted++
+   assert.deepEqual(o.payer.phone,{area_code:'51',number:'900000000'})
+   assert.deepEqual(o.transactions.payments,[{amount:'10.00',payment_method:{id:'yape',type:'debit_card',token:'a'.repeat(32)}}])
+   assert.equal(o.external_reference,ref)
+   assert(!opts.body.includes('otp'))
+  }
   assert.equal(opts.headers['X-Idempotency-Key'],ref)
   assert(['2.00','10.00'].includes(JSON.parse(opts.body).total_amount))
   return Response.json({...payment,checkout_url:'https://www.mercadopago.com.pe/checkout/v1/redirect?order_id='+oid})
@@ -75,5 +88,26 @@ async function send(body,headers={authorization:'Bearer sample',origin:'https://
  const sig=cryptoNode.createHmac('sha256',env.MP_WEBHOOK_SECRET).update('id:12345;request-id:abc;ts:'+ts+';').digest('hex')
  await handler(new Request('https://db/recarga-live?data.id=12345',{method:'POST',headers:{'x-request-id':'abc','x-signature':'ts='+ts+',v1='+sig},body:JSON.stringify({type:'payment',live_mode:true,data:{id:'12345'}})}))
  assert.equal(preferenceCredits,2)
+ bound=false;unbound=true
+ const y={checkout:'yape',confirm:true,cents:1000}
+ env.MP_PUBLIC_KEY='invalid'
+ assert.equal((await (await send(y)).json()).error,'configuration')
+ env.MP_PUBLIC_KEY='APP_USR-'+ref
+ assert.deepEqual(await (await send(y)).json(),{ref,publicKey:env.MP_PUBLIC_KEY})
+ const charge={...y,ref,phone:'900000000',yapeToken:'a'.repeat(32)}
+ assert.equal((await (await send({...charge,phone:'123'})).json()).error,'invalid')
+ assert.equal((await (await send({...charge,cents:1200})).json()).error,'expired')
+ assert.equal(submitted,0)
+ payment.processing_mode='automatic'
+ payment.transactions={payments:[{payment_method:{id:'yape'},status:'processed',status_detail:'accredited',paid_amount:'10.00'}]}
+ assert.equal((await (await send(charge)).json()).paid,true)
+ const before=credits
+ payment.transactions.payments[0].paid_amount='1.00'
+ assert.equal((await (await send({ref})).json()).paid,false)
+ assert.equal(credits,before)
+ payment.transactions.payments[0].paid_amount='10.00'
+ assert.equal((await (await send({ref})).json()).paid,true)
+ assert.equal(submitted,1)
+ console.log('Yape automatic order + recovery OK (mock)')
  console.log('Checkout Pro signed webhook / approval controls OK (mock)')
 })()

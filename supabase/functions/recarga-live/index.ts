@@ -1,4 +1,4 @@
-// Checkout Pro Peru. Both callbacks require independent validation against Mercado Pago.
+// Yape Checkout API + legacy Checkout Pro Peru. Both callbacks require independent validation against Mercado Pago.
 const minimum=()=>Date.now()>=Date.parse('2026-12-30T05:00:00Z')&&Date.now()<Date.parse('2027-01-02T05:00:00Z')?200:1000
 const env=(s:string)=>Deno.env.get(s)||''
 const refOK=(s:string)=>/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(s)
@@ -58,9 +58,9 @@ Deno.serve(async(req:Request)=>{
   if(!owner.id||String(owner.id)!==String(p.collector_id)||!preference.startsWith(owner.id+'-'))return false
   return ledger('moto_credit_preference',{ref,preference,paid:cents,provider_payment:id})
  }
- async function settle(id:string,expected?:string){
+ async function settle(id:string,expected?:string,current?:Awaited<ReturnType<typeof mp>>){
   if(!validOrder(id))return false
-  const p=await mp('/v1/orders/'+id)
+  const p=current??await mp('/v1/orders/'+id)
   if(p.id!==id||p.live_mode===false||p.status!=='processed'||p.status_detail!=='accredited'||
     p.currency!=='PEN'||p.country_code!=='PER'||String(p.integration_data?.application_id)!==appId||
     Number(p.total_refunded_amount??0)!==0||p.transactions?.refunds?.length)return false
@@ -70,6 +70,13 @@ Deno.serve(async(req:Request)=>{
   if(!Number.isInteger(cents)||cents<200||cents>50000||cents/100!==Number(p.total_amount)||cents/100!==Number(p.total_paid_amount))return false
   const owner=await mp('/users/me')
   if(!owner.id||String(owner.id)!==String(p.user_id))return false
+  const leg=p.transactions?.payments?.[0]
+  if(p.processing_mode==='automatic'){
+   if(p.transactions?.payments?.length!==1||leg?.payment_method?.id!=='yape'||leg.status!=='processed'||
+     leg.status_detail!=='accredited'||Number(leg.paid_amount)!==cents/100)return false
+   // A signed notification may arrive before the response to POST, or after a timeout.
+   if(!expected)await ledger('moto_bind_order',{ref,provider_id:id})
+  }
   return ledger('moto_credit_live',{ref,paid:cents,payment_id:id})
  }
  try{
@@ -88,7 +95,14 @@ Deno.serve(async(req:Request)=>{
   if(!user.ok)return reply({},401)
   const {id,email}=await user.json()
   if(!id)return reply({},401)
-  const {ref,cents,confirm,checkout}=await req.json()
+  const {ref,cents,confirm,checkout,phone,yapeToken}=await req.json()
+  const yape=checkout==='yape'
+  const publicKey=env('MP_PUBLIC_KEY')||''
+  if(yape){
+   if(!ready||!/^APP_USR-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(publicKey))return reply({error:'configuration'})
+   if(!email||confirm!==true||!Number.isInteger(cents)||cents<minimum()||cents>50000)return reply({error:'amount'})
+   if(ref&&(typeof phone!=='string'||!/^9[0-9]{8}$/.test(phone)||typeof yapeToken!=='string'||!/^[a-zA-Z0-9_-]{16,128}$/.test(yapeToken)))return reply({error:'invalid'})
+  }
   if(!ready)return reply({enabled:false})
   if(ref?!refOK(ref):(!Number.isInteger(cents)||cents<minimum()||cents>50000||confirm!==true))return reply({},400)
   const rpc=await fetch(base+'/rest/v1/rpc/moto_market',{method:'POST',headers:auth,body:JSON.stringify(ref?{op:'live_status',data:{ref}}:{op:'live_order',data:{cents}})})
@@ -99,6 +113,23 @@ Deno.serve(async(req:Request)=>{
   }
   const order=await rpc.json()
   if(order.driver!==id||!refOK(order.id))return reply({},403)
+  if(yape&&!ref)return reply({ref:order.id,publicKey})
+  if(yape){
+   if(order.payment_id)return reply({paid:true})
+   if(order.mp_order_id||order.mp_preference)return reply({pending:true})
+   const age=Date.now()-Date.parse(order.created_at)
+   if(order.cents!==cents||!Number.isFinite(age)||age< -5000||age>120000)return reply({error:'expired'})
+   const amount=(cents/100).toFixed(2)
+   const created=await mp('/v1/orders',{
+    type:'online',processing_mode:'automatic',total_amount:amount,external_reference:ref,
+    payer:{email,phone:{area_code:'51',number:phone}},
+    transactions:{payments:[{amount,payment_method:{id:'yape',type:'debit_card',token:yapeToken}}]}
+   },ref)
+   if(!validOrder(created.id)||created.external_reference!==ref)return reply({pending:true})
+   if(!await ledger('moto_bind_order',{ref,provider_id:created.id}))return reply({pending:true})
+   if(created.status==='failed'||created.status==='cancelled')return reply({declined:true})
+   return reply({paid:await settle(created.id,ref)})
+  }
   if(ref){
    if(order.payment_id)return reply({paid:true})
    if(order.mp_preference){
@@ -106,7 +137,25 @@ Deno.serve(async(req:Request)=>{
     for(const payment of results.results||[])if(await creditPayment(String(payment.id),ref))return reply({paid:true})
     return reply({paid:false})
    }
-   return reply({paid:!!order.mp_order_id&&await settle(order.mp_order_id,ref)})
+   if(!order.mp_order_id){
+    // Reconcile an interrupted POST without submitting the debit a second time.
+    const start=Date.parse(order.created_at)
+    if(!Number.isFinite(start))return reply({pending:true})
+    const filters=new URLSearchParams({type:'online',external_reference:ref,
+     begin_date:new Date(start-60000).toISOString(),end_date:new Date(Math.min(Date.now()-1000,start+600000)).toISOString()})
+    const found=await mp('/v1/orders?'+filters)
+    const match=found.data?.find((item:{external_reference:string})=>item.external_reference===ref)
+    if(!match){
+     if(Array.isArray(found.data)&&found.data.length===0&&Date.now()-start>600000)return reply({absent:true})
+     return reply({pending:true})
+    }
+    if(!validOrder(match.id)||String(match.integration_data?.application_id)!==appId||Number(match.total_amount)!==order.cents/100)return reply({pending:true})
+    if(!await ledger('moto_bind_order',{ref,provider_id:match.id}))return reply({pending:true})
+    order.mp_order_id=match.id
+   }
+   const current=await mp('/v1/orders/'+order.mp_order_id)
+   if(current.id===order.mp_order_id&&current.external_reference===ref&&['failed','cancelled','expired'].includes(current.status))return reply({declined:true})
+   return reply({paid:await settle(order.mp_order_id,ref,current)})
   }
   if(!email||order.cents!==cents)return reply({},400)
   const back='https://app.motodriver.lat/recarga.html'

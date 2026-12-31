@@ -469,3 +469,10 @@ select{appearance:none;cursor:pointer}
 #panel #board .automatic{white-space:normal;min-width:0;gap:8px;padding:12px}
 body.inRide #panel #board.hasOffers>.clockline :is(h2,time){color:#183229}
 body.inRide #panel #board.hasOffers:not([hidden]){background:#f6f8f5;color:#172e23;max-width:640px}
+#driverSheet .yapeFields label{display:block;font-size:14px;font-weight:650;color:#153d31;margin:14px 0 0}
+#driverSheet .yapeFields label:first-child{margin-top:0}
+#driverSheet .yapeFields input{display:block;box-sizing:border-box;width:100%;min-width:0;margin:6px 0 0;padding:12px 14px;font-size:17px;border:1px solid #c6d4cb;border-radius:13px;background:#fafcf9;color:#16291e}
+#driverSheet .yapeFields input:focus{outline:2px solid #527549;outline-offset:1px}
+#driverSheet .yapeFields small{display:block;margin-top:5px;font-size:13px;color:#526557;line-height:1.4}
+#driverSheet .yapeFields small:empty,#driverSheet .yapeStatus:empty,#driverSheet [hidden]{display:none!important}
+#driverSheet .yapeStatus{font-size:14px;line-height:1.45;background:#eff5eb;padding:12px;border-radius:12px;margin:12px 0 0}

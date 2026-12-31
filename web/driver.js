@@ -1,5 +1,4 @@
 import {report} from './care.js'
-import {ask} from './city.js'
 export function workspace(api,run,refresh,money,address,labels,uid){
  const rpc=(op,data={})=>api('/rest/v1/rpc/moto_market',{op,data})
  const modal=document.createElement('dialog')
@@ -87,62 +86,102 @@ export function workspace(api,run,refresh,money,address,labels,uid){
     more.onclick=load
     return load()
    }
-   const rules=await rpc('bonuses'),key='mp-live:'+uid()
-   content.textContent='Ingresa el monto que deseas recargar'
-   const minimum=()=>Date.now()>=Date.parse('2026-12-30T05:00:00Z')&&Date.now()<Date.parse('2027-01-02T05:00:00Z')?2:10,minimumLabel=put('small','',content)
+   const rules=await rpc('bonuses'),key='mp-live:'+uid(),pending='yape:'+uid()
+   content.replaceChildren()
+   content.className='yapeFields'
+   const minimum=()=>Date.now()>=Date.parse('2026-12-30T05:00:00Z')&&Date.now()<Date.parse('2027-01-02T05:00:00Z')?2:10
+   function field(label,type,mode,limit){
+    const box=put('label',label,content)
+    const input=put('input','',box)
+    input.type=type;input.inputMode=mode;input.required=true;input.autocomplete='off'
+    input.setAttribute('aria-label',label)
+    if(limit)input.maxLength=limit
+    return input
+   }
+   const amount=field('Monto en soles','number','decimal')
+   amount.min=minimum();amount.max=500;amount.step='0.01';amount.placeholder='0.00'
+   put('small','Mínimo S/ 10.00',content)
    for(const rule of rules)put('p','Recarga desde '+money(rule.minimum)+' y recibe '+rule.percent+' % más',content).className='fareTag'
-   const amount=put('input','');amount.type='number';amount.min=minimum();amount.max=500;amount.step='0.01';amount.value=10;amount.required=true;amount.setAttribute('aria-label','Monto en soles')
-   const hint=put('p','')
+   const hint=put('small','',content)
+   const phone=field('Celular afiliado a Yape','tel','numeric',9)
+   phone.placeholder='9XXXXXXXX'
+   const otp=field('Código de aprobación','password','numeric',6)
+   otp.placeholder='6 dígitos'
+   put('small','Genéralo en Yape. Nunca ingreses tu clave personal.',content)
+   const note=put('p','');note.className='yapeStatus';note.role='status'
+   const pay=put('button','Pagar')
+   const check=put('button','Verificar recarga');check.className='alt'
+   const sync=()=>{
+    check.hidden=!localStorage.getItem(key)
+    pay.hidden=!!localStorage.getItem(pending)
+    content.hidden=pay.hidden
+   }
+   sync()
+   if(pay.hidden)note.textContent='Hay una recarga por confirmar. Verifica su estado antes de volver a pagar.'
    const cents=()=>Math.round(amount.valueAsNumber*100)
    amount.oninput=()=>{
-    amount.min=minimum();minimumLabel.textContent='Monto mínimo de recarga: S/ 10.00'
+    amount.min=minimum()
     const n=cents(),rule=rules.find(r=>r.minimum<=n)
-    hint.textContent=amount.validity.valid?rule?'Recibes '+money(n+Math.floor(n*(rule?.percent||0)/100)):'' : 'Revisa el monto. Máximo S/ 500.00.'
+    hint.textContent=amount.validity.valid&&rule?'Recibes '+money(n+Math.floor(n*rule.percent/100)):''
    }
-   amount.oninput()
-   const pay=put('button','Continuar')
-   const check=put('button','Verificar recarga');check.hidden=!localStorage.getItem(key)
-   const note=put('p','');note.role='status'
-   const checkout=async data=>{
-    note.textContent='Procesando…'
-    try{
-     const result=await api('/functions/v1/recarga-live',data)
-     if(result.restricted){note.textContent='El importe no está habilitado para esta cuenta. Revisa el monto antes de continuar.';return}
-     if(result.error){
-      note.textContent=({access:'Mercado Pago no autorizó la conexión del comercio. Contacta con soporte.',limit:'Se alcanzó el límite de intentos. Espera unos minutos.',request:'Mercado Pago rechazó la solicitud de recarga. Contacta con soporte.',ledger:'No pudimos registrar la recarga. Comprueba tu saldo antes de reintentar.',link:'No se pudo validar el enlace de Mercado Pago. Contacta con soporte.'})[result.error]||'Mercado Pago no respondió. Comprueba tu saldo antes de reintentar.'
-      return
-     }
-     note.textContent=''
-     return result
-    }catch{note.textContent='No se pudo conectar con el servicio de recargas. Verifica tu conexión.'}
+   for(const field of [phone,otp])field.oninput=()=>{field.value=field.value.replace(/[^0-9]/g,'')}
+   modal.addEventListener('close',()=>{otp.value=phone.value=''},{once:true})
+   const checkout=data=>api('/functions/v1/recarga-live',data)
+   const showError=result=>{
+    note.textContent=result.restricted?'El importe no está habilitado para esta cuenta. Revisa el monto antes de continuar.':({
+     configuration:'Yape aún no está habilitado para este comercio.',limit:'Espera unos minutos antes de volver a intentar.',amount:'Revisa el importe de la recarga.',access:'Mercado Pago no autorizó la conexión del comercio.',request:'Mercado Pago rechazó la solicitud. Comprueba tu saldo antes de reintentar.',expired:'La solicitud venció. Genera un código nuevo.',invalid:'Revisa tu celular y genera otro código.'
+    })[result.error]||'No pudimos confirmar el pago. Revisa tu saldo antes de reintentar.'
+   }
+   const finish=async(result,ref)=>{
+    if(localStorage.getItem(key)!==ref||key!=='mp-live:'+uid())return
+    if(!result.paid&&!result.declined&&!result.absent){
+     note.textContent='Pago sin confirmar. Verifica la recarga antes de volver a pagar.'
+     return
+    }
+    localStorage.removeItem(key);localStorage.removeItem(pending);sync()
+    if(result.absent){note.textContent='No se encontró la operación. Comprueba en Yape que no hubo un débito antes de intentar otra vez.';return}
+    if(result.declined){note.textContent='Pago rechazado. Revisa tu celular y genera otro código.';return}
+    content.hidden=pay.hidden=true
+    note.textContent='Recarga acreditada.'
+    await refresh()
    }
    pay.onclick=()=>task(async()=>{
-    note.textContent=''
-    amount.oninput();if(!amount.validity.valid)return
-    const confirmedCents=cents()
-    if(localStorage.getItem(key)&&!await ask('Hay una recarga anterior. Verifícala antes de repetir el pago. ¿Crear otra recarga?'))return
-    if(!await ask('Monto a pagar · '+money(confirmedCents)+'. El saldo se acreditará cuando Mercado Pago confirme el pago.',{title:'Confirmar recarga',yes:'Ir a Mercado Pago'}))return
-    const result=await checkout({cents:confirmedCents,confirm:true,checkout:'preference'})
-    if(!result||!modal.open||!note.isConnected||key!=='mp-live:'+uid())return
-    if(!result.url)return note.textContent='Las recargas aún no están disponibles.'
-    if(!/^https:\/\/www[.]mercadopago[.]com(?:[.]pe\/checkout\/v1\/redirect\/?|(?:[.]pe)?\/mpe\/checkout\/start)[?]pref_id=[0-9]{1,20}-[a-f0-9-]{36}$/.test(result.url))return note.textContent='No se pudo validar el enlace de pago.'
-    const url=new URL(result.url)
-    localStorage.setItem(key,result.ref);check.hidden=false
-    if(window.Vault)window.Vault.checkout(url.href)
-    else location.assign(url.href)
-    note.textContent='Cuando vuelvas, verifica el estado de tu recarga.'
+    if(localStorage.getItem(pending))return
+    amount.oninput()
+    if(!amount.validity.valid){note.textContent='Revisa el monto. Máximo S/ 500.00.';return}
+    if(!/^9[0-9]{8}$/.test(phone.value)){note.textContent='Ingresa los 9 dígitos de tu celular Yape.';return}
+    if(!/^[0-9]{6}$/.test(otp.value)){note.textContent='Ingresa el código de aprobación de 6 dígitos.';return}
+    const data={checkout:'yape',cents:cents(),confirm:true},number=phone.value
+    amount.disabled=phone.disabled=otp.disabled=true
+    note.textContent='Validando…'
+    try{
+     const setup=await checkout(data)
+     if(!setup.publicKey||!setup.ref)return showError(setup)
+     if(!modal.open||!otp.isConnected||key!=='mp-live:'+uid())return
+     const ref=setup.ref
+     const body=JSON.stringify({phoneNumber:number,otp:otp.value,requestId:crypto.randomUUID()})
+     otp.value=''
+     const response=await fetch('https://api.mercadopago.com/platforms/pci/yape/v1/payment?public_key='+encodeURIComponent(setup.publicKey),{
+      method:'POST',headers:{'Content-Type':'application/json'},body,credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout?.(12000)
+     })
+     const token=await response.json().catch(()=>({}))
+     if(!response.ok||!token.id||token.live_mode!==true||token.site_id!=='MPE'||String(token.client_id)!=='3179654895939475'){
+      note.textContent='No se pudo validar Yape. Revisa tu celular y genera un código nuevo.';return
+     }
+     if(!modal.open||!otp.isConnected||key!=='mp-live:'+uid())return
+     localStorage.setItem(key,ref);localStorage.setItem(pending,ref);sync()
+     note.textContent='Procesando pago…'
+     const result=await checkout({...data,ref,phone:number,yapeToken:token.id})
+     if(['invalid','expired','request','access','configuration','amount'].includes(result.error)){
+      localStorage.removeItem(pending);localStorage.removeItem(key);sync();return showError(result)
+     }
+     await finish(result,ref)
+    }catch{note.textContent=localStorage.getItem(pending)?'Verifica la recarga antes de volver a pagar.':'No se pudo conectar con Yape. Revisa tu conexión.'}
+    finally{amount.disabled=phone.disabled=otp.disabled=false;otp.value=''}
    })
-   const resume=()=>{if(!document.hidden&&modal.open&&check.isConnected&&!check.hidden&&!check.disabled)check.click()}
-   document.addEventListener('visibilitychange',resume)
-   modal.addEventListener('close',()=>document.removeEventListener('visibilitychange',resume),{once:true})
    check.onclick=()=>task(async()=>{
     const ref=localStorage.getItem(key)
-    if(!ref)return
-    const result=await checkout({ref})
-    if(!result||localStorage.getItem(key)!==ref)return
-    if(!result.paid)return note.textContent='Todavía no hay un pago aprobado.'
-    localStorage.removeItem(key);check.hidden=true;note.textContent='Recarga acreditada.'
-    await refresh()
+    if(ref)await finish(await checkout({ref}),ref)
    })
   })
  }

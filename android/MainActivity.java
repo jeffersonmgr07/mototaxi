@@ -187,7 +187,7 @@ public final class MainActivity extends Activity {
    }
   });
   WebSettings s=web.getSettings();
-  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.10.1 (app.motodriver.lat)");
+  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.10.2 (app.motodriver.lat)");
   s.setJavaScriptEnabled(true);
   s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false);
@@ -202,6 +202,7 @@ public final class MainActivity extends Activity {
    @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
     Uri u=req.getUrl();
     if("https".equals(u.getScheme()) && API.equals(u.getHost()) && !req.isForMainFrame())return null;
+    if("driver".equals(vault.role())&&"https".equals(u.getScheme())&&"api.mercadopago.com".equals(u.getAuthority())&&"/platforms/pci/yape/v1/payment".equals(u.getPath())&&!req.isForMainFrame()&&("POST".equals(req.getMethod())||"OPTIONS".equals(req.getMethod())))return null;
     if("https".equals(u.getScheme())&&!req.isForMainFrame()&&"GET".equals(req.getMethod())){
      if("tile.openstreetmap.org".equals(u.getHost())&&u.getPath().matches("/[0-9]+/[0-9]+/[0-9]+[.]png"))return null;
      if("photon.komoot.io".equals(u.getHost())&&("/api/".equals(u.getPath())||"/reverse".equals(u.getPath())))return null;
