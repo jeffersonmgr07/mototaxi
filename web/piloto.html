@@ -152,6 +152,10 @@ footer{border-top:1px solid #d6dfd9;margin-top:18px;text-align:center;padding-to
 <details id="zones"><summary>Zonas y tarifas</summary>
 <p>Toca el mapa para trazar, arrastra los vértices o selecciona una zona para editarla. El nombre identifica la zona. Cambiarlo crea otra.</p>
 <label>Calibrar sector<select id="sector"><option>Pachacámac</option><option>Manchay</option><option>Quebrada Verde, Pachacámac</option><option>Lima</option></select></label>
+<aside id="verdeGuide" hidden class="careCard"><b>Quebrada Verde · Simulación</b>
+<p>Delimita la zona alta en el mapa. Guarda el polígono inactivo hasta validar los accesos y la ruta de origen.</p>
+<label>Tarifa sugerida por unidad (S/)<input id="verdeFare" type="number" value="6" min="5" max="6" step="0.5"></label>
+<output id="verdeRange"></output><small>La simulación no modifica las tarifas de los pasajeros.</small></aside>
 <button type="button" class="alt" id="focusArea">Buscar sector en el mapa</button><small>El centro es orientativo. Dibuja el perímetro verificado antes de activar.</small><div id="editor"></div>
 <div class="line"><button id="undo">Deshacer</button><button id="blank">Nueva</button></div>
 <form id="area">

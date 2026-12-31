@@ -120,7 +120,7 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
  const layer=L.layerGroup().addTo(map)
  const hold=()=>{manualView=true}
  map.on('dragstart',hold)
- for(const type of ['wheel','dblclick','keydown','pointerdown','touchstart'])$('map').addEventListener(type,hold,{passive:true})
+ for(const type of ['wheel','dblclick','keydown','pointerdown','touchstart'])$('map').addEventListener(type,hold,{passive:true,capture:true})
  const cars=icon?L.layerGroup().addTo(map):null
  let plotted=[]
  const spread=()=>spreadMotos(map,plotted,[point(pickup)])

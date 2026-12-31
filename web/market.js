@@ -148,7 +148,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    map=L.map('tripMap')
    map.on('zoomend',arrange)
    map.on('dragstart',()=>holdTrip=true)
-   for(const event of ['pointerdown','wheel','keydown','touchstart'])$('tripMap').addEventListener(event,()=>holdTrip=true,{passive:true})
+   for(const event of ['pointerdown','wheel','keydown','touchstart'])$('tripMap').addEventListener(event,()=>holdTrip=true,{passive:true,capture:true})
    new ResizeObserver(()=>map?.invalidateSize({pan:true,animate:false})).observe($('tripMap'))
    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map)
    pins=L.layerGroup().addTo(map)

@@ -14,7 +14,7 @@ if [[ ${CHECK_ONLY:-} == yes ]]; then
  channel=ensayo099
  PASS=$(openssl rand -hex 24)
  export PASS
- keytool -genkeypair -alias pilot -keyalg RSA -keysize 3072 -validity 365 -keystore "$store" -storepass:env PASS -keypass:env PASS -dname "CN=MotoDriver 0.10.0 Ensayo"
+ keytool -genkeypair -alias pilot -keyalg RSA -keysize 3072 -validity 365 -keystore "$store" -storepass:env PASS -keypass:env PASS -dname "CN=MotoDriver 0.10.1 Ensayo"
 else
  channel=piloto
  : "${ANDROID_KEYSTORE_BASE64:?Missing signing key}" "${PASS:?Missing password}"
@@ -25,7 +25,7 @@ for role in passenger driver; do
  kind=dataSync; title=Pasajero; label="Moto Driver"
  if [ "$role" = driver ]; then kind=location; title=Conductor; label="Conductor Moto Driver"; java -Djava.awt.headless=true android/DriverIcon.java build/res/drawable/icon.png; fi
  cat >build/AndroidManifest.xml <<MANIFEST
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pe.mototaxi.$channel.$role" android:versionCode="19" android:versionName="0.10.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pe.mototaxi.$channel.$role" android:versionCode="20" android:versionName="0.10.1">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -38,7 +38,7 @@ for role in passenger driver; do
  <application android:label="$label" android:icon="@drawable/icon" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
   $(if [ "$role" = driver ]; then echo '<service android:name="pe.mototaxi.test.TripGps" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="location"/>'; fi)
   <service android:name="pe.mototaxi.test.DispatchAlerts" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="$kind"/>
-  <activity android:name="pe.mototaxi.test.MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+  <activity android:name="pe.mototaxi.test.MainActivity" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
    <intent-filter>
     <action android:name="android.intent.action.VIEW"/>

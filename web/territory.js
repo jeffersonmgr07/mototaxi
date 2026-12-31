@@ -46,6 +46,14 @@ export function territory(api,run){
  }
  $('analytics').ontoggle=()=>{if($('analytics').open)run(()=>report())}
  $('rules').onsubmit=e=>{e.preventDefault();run(async()=>{await report('settings',Object.fromEntries(new FormData(e.target)));return 'Límites guardados.'})}
+ function showRange(){
+  const fare=$('verdeFare')
+  $('verdeGuide').hidden=!$('sector').value.startsWith('Quebrada Verde')
+  const minimum=Math.ceil(Math.round(fare.valueAsNumber*100)*8/100)/10
+  $('verdeRange').textContent=(!fare.value||!fare.validity.valid)?'Ingresa un monto entre S/ 5 y S/ 6.':'Con 20 % de descuento, el pasajero puede ofrecer desde S/ '+minimum.toFixed(2)+'.'
+ }
+ $('sector').onchange=$('verdeFare').oninput=showRange
+ showRange()
  $('focusArea').onclick=()=>run(async()=>{
   const name=$('sector').value
   const res=await fetch('https://photon.komoot.io/api/?bbox=-77.35,-12.65,-76.45,-11.6&limit=1&q='+encodeURIComponent(name+', Lima, Perú'))

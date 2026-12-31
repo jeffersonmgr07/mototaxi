@@ -41,6 +41,10 @@ m.start()
 await m.plan(a,z,1)
 window.expireOffer=()=>{search.bids[0].expires=new Date(0).toISOString()}
 window.newOffer=()=>{search.bids[0].expires=expires;m.start()}
+window.pendingDemo=on=>{
+ search=on?{id:'second',people:5,covered:3,assigned:1,total:400,pickup:a,destination:z,expires,offer:300,bids:[{id:'two',name:'Ejemplo',price:350,capacity:3,trips:4,model:'Torito',minutes:1,expires}]}:{}
+ m.start()
+}
 window.tripStage=(stage)=>{
  rides[0].status=stage==='arrived'?'arrived':'started'
  if(stage==='arrived')rides[0].boarding=new Date(Date.now()-61500).toISOString()
@@ -94,6 +98,15 @@ window.driverDemo=()=>{m.reset();document.body.classList.remove('inRide');docume
    assert t.locator('#contactInfo a').first.get_attribute('href')=='https://wa.me/51900000001'
    assert '900000001' not in t.locator('#contactInfo').inner_text()
    t.locator('#contactDialog button').click()
+   t.evaluate('pendingDemo(true)')
+   t.locator('#board .bidCard').wait_for()
+   for width in (320,360,390,430):
+    t.set_viewport_size({'width':width,'height':800})
+    assert t.locator('#board .bidCard').evaluate('e=>e.scrollWidth<=e.clientWidth')
+    assert t.locator('#board [data-bid]').evaluate("e=>getComputedStyle(e).backgroundImage==='none'&&e.clientWidth===e.previousElementSibling.clientWidth")
+   t.locator('#board .bidCard').screenshot(path='/tmp/second.png')
+   t.evaluate('pendingDemo(false)')
+   t.locator('#board').wait_for(state='hidden')
    t.evaluate("tripStage('arrived')")
    t.get_by_text('Listo para abordar').wait_for()
    t.locator('.waitAlert').wait_for()
@@ -120,6 +133,35 @@ window.driverDemo=()=>{m.reset();document.body.classList.remove('inRide');docume
    assert t.locator('#units h2').filter(has_text='En viaje').count()==2
    t.evaluate("driverDemo()")
  assert not errors,errors
+ t.close()
+ t=b.new_page(viewport={'width':360,'height':800},has_touch=True)
+ t.set_default_timeout(7000)
+ t.route(re.compile(r'^https://.*'),lambda r:r.abort())
+ t.route('**/piloto.js',lambda r:r.fulfill(body="""
+import {city} from './city.js'
+import {moto} from './market.js'
+document.body.className=''
+const makeMap=L.map
+L.map=(...args)=>window.viewMap=makeMap(...args)
+Object.defineProperty(navigator,'geolocation',{value:{watchPosition(cb){window.fix=()=>cb({coords:{latitude:-12.23,longitude:-76.86,accuracy:10},timestamp:Date.now()});return 1},clearWatch(){}}})
+const rpc=async op=>op==='nearby'?{vehicles:[1,2].map(()=>({lat:-12.23,lon:-76.86,color:'verde',remaining:55}))}:{}
+city({rpc,icon:moto,native:false,account:()=>{}})('demo')
+window.fix()
+""",content_type='application/javascript'))
+ t.goto('http://127.0.0.1:%d/'%srv.server_port)
+ t.wait_for_function("document.querySelectorAll('.nearMoto svg').length===2")
+ assert t.evaluate('''()=>{const [a,b]=[...document.querySelectorAll('.nearMoto svg')].map(m=>m.getBoundingClientRect());return a.width===51&&Math.abs(b.x-a.x)>=51}''')
+ t.locator('#map .leaflet-control-zoom-in').click()
+ t.wait_for_function("window.viewMap.getZoom()===17")
+ t.evaluate('window.fix()')
+ assert t.evaluate('window.viewMap.getZoom()')==17
+ t.locator('#where').click()
+ t.locator('#choose').click()
+ assert t.locator('#terrain').bounding_box()['height']==800
+ assert not t.locator('#reference').count()
+ t.locator('#back').click()
+ t.locator('#home').wait_for()
+ print('Co-located markers, GPS refresh, user zoom and full map OK')
  b.close()
 with sync_playwright() as p:
  b=p.chromium.launch(channel='chrome')
