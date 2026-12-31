@@ -95,7 +95,11 @@ public final class DispatchAlerts extends Service implements LocationListener {
     String msg=driver?"Servicio confirmado":("arrived".equals(status)?"Tu conductor llegó al recojo":"started".equals(status)?"Viaje iniciado":"Tu conductor está en camino");
     alert(this,"ride:"+r.getString("ride")+":"+status,msg,"Unidad "+r.optString("plate"));
    }
-   if(active)return;
+   if(active&&driver)return;
+   if(driver){
+    JSONObject cancel=new JSONObject(rpc("cancellations",new JSONObject()));
+    if(cancel.has("ride"))alert(this,"cancel:"+cancel.getString("ride"),"El pasajero canceló el viaje","Puedes seguir recibiendo solicitudes");
+   }
    if(driver){
     Location l=fix;
     if(l==null||SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos()>90000000000L)return;
@@ -110,6 +114,7 @@ public final class DispatchAlerts extends Service implements LocationListener {
     }
    }else{
     JSONObject s=new JSONObject(rpc("options",new JSONObject()));
+    if(active&&!s.has("id"))return;
     if(!s.has("id")||java.time.Instant.parse(s.getString("expires")).isBefore(java.time.Instant.now())){stopSelf();return;}
     if(s.optInt("passes")>0)alert(this,"pass:"+s.getString("id")+":"+s.optInt("offer")+":"+s.getInt("passes"),"Un conductor rechazó tu oferta","Seguimos buscando conductores");
     JSONArray bids=s.getJSONArray("bids");
