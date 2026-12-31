@@ -85,6 +85,7 @@ export function profileMode(driver,rpc,icon,verify){
  el('editPerson').onclick=e=>{
   e.preventDefault()
   const d=dialog('Editar datos'),snapshot=Array.from(profile.querySelectorAll('input,select'),i=>[i,i.value,i.checked])
+  const badge=el('verified').textContent
   const marker=document.createComment('perfil')
   profile.before(marker);d.append(profile);profile.hidden=false
   const output=add(d,'output')
@@ -94,6 +95,7 @@ export function profileMode(driver,rpc,icon,verify){
    observer.disconnect()
    if(d.returnValue!=='saved'&&!document.body.classList.contains('signedOut')){
     for(const [i,value,checked] of snapshot){i.value=value;if(i.type==='checkbox')i.checked=checked}
+    el('verified').textContent=badge
     if(photo)el('avatar').src=photo
     else el('avatar').removeAttribute('src')
     el('avatar').hidden=el('removePhoto').hidden=!photo

@@ -20,6 +20,8 @@ begin
   end if;
   set local role authenticated;
   if k=1 then
+   assert public.moto_request_phone_review();
+   assert not public.moto_request_phone_review();
    perform public.moto_market('safety_help','{"description":"Caso simulado"}');
    assert public.moto_market('notices')#>>'{0,state}'='Pendiente';
    perform public.moto_market('change_submit',jsonb_build_object('reason','Renovación','plate','NEW987','vehicle','{"brand":"Bajaj","model":"Torito","color":"Rojo","year":"2024"}'::jsonb,'docs',docs));

@@ -238,9 +238,20 @@ async function verifyPhone(dialog,add){
  const status=add(d,'p','Consultando métodos disponibles…')
  d.showModal()
  const call=body=>api('/functions/v1/verificar-celular',body)
+ const state=el('verified').textContent
+ if(state==='Sin verificar'){
+  const review=add(d,'button','Solicitar revisión administrativa','alt')
+  review.onclick=async()=>{
+   review.disabled=true
+   try{
+    if(!await api('/rest/v1/rpc/moto_request_phone_review',{}))throw Error()
+    if(d.open){el('verified').textContent='En revisión';d.close();profileMode()}
+   }catch{status.textContent='Revisa el estado de tu número e inténtalo de nuevo.';review.disabled=false}
+  }
+ }
  try{
   const channels=await call({action:'options'})
-  status.textContent='Puedes solicitar la revisión de tu número a administración.'
+  status.textContent=state==='En revisión'?'Tu solicitud está en revisión.':state==='Observado'?'Revisa el número en Editar datos o consulta con administración.':'Puedes solicitar la revisión de tu número a administración.'
   if(channels.manual)add(d,'a','Solicitar revisión por WhatsApp').href='https://wa.me/'+channels.manual
   for(const channel of channels.available){
    const send=add(d,'button',channel==='sms'?'Enviar por SMS':'Enviar por WhatsApp')

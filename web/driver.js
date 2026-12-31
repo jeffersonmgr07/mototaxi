@@ -105,9 +105,10 @@ export function workspace(api,run,refresh,money,address,labels,uid){
    const note=put('p','');note.role='status'
    pay.onclick=()=>task(async()=>{
     amount.oninput();if(!amount.validity.valid)return
+    const confirmedCents=cents()
     if(localStorage.getItem(key)&&!await ask('Hay una recarga anterior. Verifícala antes de repetir el pago. ¿Crear otra recarga?'))return
-    if(!await ask('Vas a pagar '+money(cents())+' con dinero real para recargar tu saldo. ¿Abrir Mercado Pago?'))return
-    const result=await api('/functions/v1/recarga-live',{cents:cents(),confirm:true})
+    if(!await ask('Vas a pagar '+money(confirmedCents)+' con dinero real para recargar tu saldo. ¿Abrir Mercado Pago?'))return
+    const result=await api('/functions/v1/recarga-live',{cents:confirmedCents,confirm:true})
     if(result.restricted)return note.textContent='Este importe no está habilitado para tu cuenta.'
     if(!result.url)return note.textContent='Recargas aún no habilitadas.'
     const url=new URL(result.url)

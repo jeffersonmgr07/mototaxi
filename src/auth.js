@@ -112,7 +112,7 @@ function line(parent,text){const p=document.createElement('p');p.textContent=tex
 function queue(){
  const list=el('queue');list.replaceChildren()
  for(const {person:p,file:f,pilot} of people){
-  const label=[p.given_name,p.surname,p.phone,p.state,p.verification,f?.state].join(' ')
+  const label=[p.given_name,p.surname,p.phone,p.state,p.verification==='review'?'Celular en revisión':p.verification,f?.state].join(' ')
   if(!label.toLowerCase().includes(el('filter').value.toLowerCase()))continue
   const box=document.createElement('details'),summary=document.createElement('summary')
   summary.textContent=label;box.append(summary);list.append(box)
@@ -153,6 +153,9 @@ export function bindProfile(run,refresh){
  const choices=countries.map(([iso,dial,pattern])=>({iso,dial,name:regions.of(iso),valid:new RegExp('^('+pattern+')$')})).sort((a,b)=>a.name.localeCompare(b.name,'es'))
  for(const c of choices)el('country').add(new Option(String.fromCodePoint(...Array.from(c.iso,l=>127397+l.charCodeAt(0)))+' '+c.name+'  +'+c.dial,c.iso))
  el('country').value='PE'
+ const resetSharing=()=>{el('optPhone').checked=false;el('verified').textContent='Sin verificar'}
+ el('country').addEventListener('change',resetSharing)
+ el('mobile').addEventListener('input',resetSharing)
  el('profile').onsubmit=e=>{e.preventDefault();run(async()=>{
   const region=choices.find(c=>c.iso===el('country').value)
   if(!region?.valid.test(el('mobile').value)||region.dial.length+el('mobile').value.length>15)return 'Revisa el celular y el país seleccionado.'

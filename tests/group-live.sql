@@ -148,4 +148,29 @@ begin
  end loop;
 end$$;
 select '5 + 8 riders, phone, links and credit OK';
+
+-- Freeze only the isolated test database's income function, never the deployed version.
+reset role;
+do $$
+declare d uuid; p uuid; summary jsonb; original text:=pg_get_functiondef('moto.income(uuid,jsonb)'::regprocedure);
+begin
+ select driver,passenger into strict d,p from moto.rides where status='completed' limit 1;
+ update moto.rides set updated_at='2019-01-01' where driver=d and status='completed';
+ execute replace(original,'now()', $t$timestamptz '2024-03-04 00:05-05'$t$);
+ insert into moto.rides(driver,passenger,pickup,destination,status,updated_at)
+ select d,p,'Origen','Destino','completed',t::timestamptz from unnest(array['2024-01-31 23:59-05','2024-02-01 00:00-05','2024-02-29 23:59-05','2024-03-01 00:00-05','2024-03-03 23:59-05','2024-03-04 00:00-05'])t;
+ assert moto.income(d,'{"period":"last_month"}')->>'count'='2';
+ assert moto.income(d,'{"period":"month"}')->>'count'='3';
+ assert moto.income(d,'{"period":"last_week"}')->>'count'='3';
+ assert moto.income(d,'{"period":"week"}')->>'count'='1';
+ assert moto.income(d,'{"period":"yesterday"}')->>'count'='1';
+ assert moto.income(d,'{"period":"today"}')->>'count'='1';
+ execute replace(original,'now()', $t$timestamptz '2027-01-01 00:00-05'$t$);
+ assert moto.income(d,'{"period":"today"}')->>'count'='0';
+ insert into moto.rides(driver,passenger,pickup,destination,status,updated_at)
+ select d,p,'Origen','Destino','completed','2026-12-31 23:59-05'::timestamptz from generate_series(1,31);
+ summary:=moto.income(d,'{"period":"last_month","offset":30}');
+ assert summary->>'count'='31' and jsonb_array_length(summary->'rows')=1;
+ assert summary->>'gross'='9300' and summary->>'fees'='930';
+end$$;
 rollback;
