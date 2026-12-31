@@ -47,6 +47,7 @@ window.pendingDemo=on=>{
 }
 window.tripStage=(stage)=>{
  rides[0].status=stage==='arrived'?'arrived':'started'
+ if(stage==='arrived'||stage==='driverArrival'){rides[0].me=stage==='driverArrival';rides[0].status='arrived'}
  if(stage==='arrived')rides[0].boarding=new Date(Date.now()-61500).toISOString()
  if(stage==='group'){
   rides[0].people=5;rides[0].unit_no=1
@@ -112,6 +113,11 @@ window.driverDemo=()=>{m.reset();document.body.classList.remove('inRide');docume
    t.locator('.waitAlert').wait_for()
    assert t.locator('.boarding').inner_text().startswith('−1:')
    assert 'Superaste' in t.locator('.waitAlert').inner_text()
+   t.evaluate("tripStage('driverArrival')")
+   t.get_by_text('Si el pasajero aún no sale',exact=False).wait_for()
+   assert t.locator('.boarding').inner_text().startswith('−1:')
+   t.evaluate("tripStage('arrived')")
+   t.get_by_text('Superaste el tiempo',exact=False).wait_for()
    assert not t.locator('.payment').count()
    t.evaluate("tripStage('started')")
    t.locator('.payment').wait_for()
@@ -182,6 +188,12 @@ export async function renderAccount(){
  return true
 }
 window.fetch=async(url,opts)=>{
+ if(url.endsWith('/functions/v1/recarga-live')){
+  const data=JSON.parse(opts.body)
+  if(data.ref)return Response.json({paid:true})
+  if(data.cents!==200||data.checkout!=='preference'||!data.confirm)return Response.json({restricted:true})
+  return Response.json({ref:'mock',url:'https://www.mercadopago.com.pe/checkout/v1/redirect?pref_id=12-11111111-1111-4111-8111-111111111111'})
+ }
  const op=JSON.parse(opts.body||'{}').op
  if(op==='pending'&&window.Vault.role()==='passenger'&&!window.rated)return Response.json([{id:'sample',destination:'Plaza de Armas',passenger:true}])
  if(op==='rate')window.rated=true
@@ -243,6 +255,18 @@ window.fetch=async(url,opts)=>{
      t.get_by_text('No se aceptan servicios').wait_for()
      t.locator('#topUp').click()
      t.locator('#driverSheet input').wait_for()
+     t.evaluate("window.Vault.checkout=url=>window.fakeLink=url;Date.now=()=>Date.parse('2026-12-31T18:00:00Z')")
+     t.locator('#driverSheet input').fill('10')
+     t.get_by_text('Continuar',exact=True).click()
+     t.get_by_text('Ir a Mercado Pago',exact=True).click()
+     t.get_by_text('El importe no está habilitado',exact=False).wait_for()
+     t.locator('#driverSheet input').fill('2')
+     t.get_by_text('Continuar',exact=True).click()
+     t.get_by_text('Ir a Mercado Pago',exact=True).click()
+     t.wait_for_function("window.fakeLink?.includes('?pref_id=12-')")
+     assert 'no está habilitado' not in t.locator('#driverSheet').inner_text()
+     t.get_by_text('Verificar recarga',exact=True).click()
+     t.get_by_text('Recarga acreditada.',exact=True).wait_for()
    assert not errors,errors
    print('OK',role,signed)
    t.close()

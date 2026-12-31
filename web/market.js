@@ -180,7 +180,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   const box=$('units')
   const oldScroll=window.scrollY
   const fragment=document.createDocumentFragment()
-  const view=JSON.stringify(rows.map(t=>[t.ride,t.status,t.riders,t.fare,t.on_way,t.last_message,t.searching,t.people,t.unit_no,detailCache.get(t.ride)?.p,readIds.get(t.ride)]))
+  const view=JSON.stringify(rows.map(t=>[t.ride,t.me,t.status,t.boarding,t.riders,t.fare,t.on_way,t.last_message,t.searching,t.people,t.unit_no,detailCache.get(t.ride)?.p,readIds.get(t.ride)]))
   const same=cardVersion===view&&box.childElementCount>0
   $('gps').hidden=true
   const group=rows.some(t=>t.people>3)&&rows.every(t=>!t.me)
