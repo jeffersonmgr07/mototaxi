@@ -1,5 +1,5 @@
 // Checkout Pro Peru. Both callbacks require independent validation against Mercado Pago.
-const minimum=()=>Date.now()>=Date.parse('2026-12-30T05:00:00Z')&&Date.now()<Date.parse('2026-12-31T05:00:00Z')?200:1000
+const minimum=()=>Date.now()>=Date.parse('2026-12-30T05:00:00Z')&&Date.now()<Date.parse('2027-01-02T05:00:00Z')?200:1000
 const env=(s:string)=>Deno.env.get(s)||''
 const refOK=(s:string)=>/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(s)
 const appId='3179654895939475'

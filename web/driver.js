@@ -79,15 +79,15 @@ export function workspace(api,run,refresh,money,address,labels,uid){
    }
    const rules=await rpc('bonuses'),key='mp-live:'+uid()
    content.textContent='Ingresa el monto que deseas recargar'
-   const minimum=()=>Date.now()>=Date.parse('2026-12-30T05:00:00Z')&&Date.now()<Date.parse('2026-12-31T05:00:00Z')?2:10,minimumLabel=put('small','',content)
+   const minimum=()=>Date.now()>=Date.parse('2026-12-30T05:00:00Z')&&Date.now()<Date.parse('2027-01-02T05:00:00Z')?2:10,minimumLabel=put('small','',content)
    for(const rule of rules)put('p','Recarga desde '+money(rule.minimum)+' y recibe '+rule.percent+' % más',content).className='fareTag'
-   const amount=put('input','');amount.type='number';amount.min=minimum();amount.max=500;amount.step='0.01';amount.value=minimum();amount.required=true;amount.setAttribute('aria-label','Monto en soles')
+   const amount=put('input','');amount.type='number';amount.min=minimum();amount.max=500;amount.step='0.01';amount.value=10;amount.required=true;amount.setAttribute('aria-label','Monto en soles')
    const hint=put('p','')
    const cents=()=>Math.round(amount.valueAsNumber*100)
    amount.oninput=()=>{
-    amount.min=minimum();minimumLabel.textContent='(El monto mínimo es de '+money(minimum()*100)+(minimum()===2?' solo hoy, hora de Lima':'')+')'
+    amount.min=minimum();minimumLabel.textContent='Monto mínimo de recarga: S/ 10.00'
     const n=cents(),rule=rules.find(r=>r.minimum<=n)
-    hint.textContent=amount.validity.valid?rule?'Recibes '+money(n+Math.floor(n*(rule?.percent||0)/100)):'' : 'Ingresa entre S/ '+minimum()+' y S/ 500.'
+    hint.textContent=amount.validity.valid?rule?'Recibes '+money(n+Math.floor(n*(rule?.percent||0)/100)):'' : 'Revisa el monto. Máximo S/ 500.00.'
    }
    amount.oninput()
    const pay=put('button','Continuar')
