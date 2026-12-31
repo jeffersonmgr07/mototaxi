@@ -102,24 +102,31 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
  tiles.on('tileerror',()=>{if(!warned){warned=true;tell('No se pudo cargar el mapa. Comprueba tu conexión.')}})
  const layer=L.layerGroup().addTo(map)
  const cars=icon?L.layerGroup().addTo(map):null
+ let plotted=[]
  let nextCars=0,carTicket=0
  async function traffic(){
   if(!cars||driver)return
   const visible=()=>uid&&current&&Date.now()-current.timestamp<60000&&!document.hidden&&!preview&&mode==='home'&&!document.body.classList.contains('accountView')
-  if(!visible()){carTicket++;nextCars=0;cars.clearLayers();return}
+  if(!visible()){carTicket++;nextCars=0;plotted=[];cars.clearLayers();return}
   if(Date.now()<nextCars)return
   nextCars=Date.now()+20000
   const ticket=++carTicket
   try{
    const result=await rpc('nearby',{lat:current.lat,lon:current.lng})
    if(ticket!==carTicket||!visible())return
-   cars.clearLayers()
+   const previous=plotted.slice();plotted=[]
    nextCars=Date.now()+Math.max(10,result.refresh||20)*1000
    for(const v of result.vehicles){
-    const m=L.marker([v.lat,v.lon],{interactive:false,keyboard:false,zIndexOffset:-200,icon:L.divIcon({className:'nearMoto',iconSize:[34,34],html:icon(v.color)})}).addTo(cars)
-    setTimeout(()=>cars.removeLayer(m),Math.max(0,v.remaining*1000))
+    const pos=L.latLng(v.lat,v.lon)
+    const closest=previous.filter(x=>x.color===v.color&&x.marker.getLatLng().distanceTo(pos)<400).sort((a,b)=>a.marker.getLatLng().distanceTo(pos)-b.marker.getLatLng().distanceTo(pos))[0]
+    const m=closest?.marker||L.marker(pos,{interactive:false,keyboard:false,zIndexOffset:-200,icon:L.divIcon({className:'nearMoto',iconSize:[34,34],html:icon(v.color)})}).addTo(cars)
+    if(closest){previous.splice(previous.indexOf(closest),1);clearTimeout(closest.timer);m.setLatLng(pos)}
+    const entry={marker:m,color:v.color}
+    entry.timer=setTimeout(()=>{cars.removeLayer(m);plotted=plotted.filter(x=>x!==entry)},Math.max(0,v.remaining*1000))
+    plotted.push(entry)
    }
-  }catch{cars.clearLayers()}
+   for(const old of previous){clearTimeout(old.timer);cars.removeLayer(old.marker)}
+  }catch{plotted=[];cars.clearLayers()}
  }
  if(cars&&!driver){setInterval(traffic,3000);document.addEventListener('visibilitychange',traffic)}
  const center=()=>map.containerPointToLatLng(map.getSize().divideBy(2).add([desktop()?200:0,0]))
@@ -374,7 +381,7 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
   const d=$('drawer'),box=$('drawerBody');box.replaceChildren()
   const add=(i,t,fn,s='')=>row(box,i,t,s,()=>{d.close();fn()})
   add('user',uid?'Mi perfil':'Iniciar sesión',()=>account('personal'),uid?$('name').textContent:'Ingresar o registrarme').classList.add('arrow')
-  add('bell','Notificaciones',()=>{
+  const notifications=()=>add('bell','Notificaciones',()=>{
    if(!uid)return account('login')
    const alerts=list('Notificaciones'),cases=document.createElement('div')
    alerts.append(cases)
@@ -392,13 +399,15 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
    }
   })
   if(driver){
-   for(const [icon,text,view] of [['clock','Historial de servicios','history'],['save','Mis ingresos','earnings'],['bike','Programa de buenos conductores','academy'],['user','Seguridad','security']])add(icon,text,()=>account(view))
+   for(const [icon,text,view] of [['clock','Historial de servicios','history'],['save','Mis ingresos','earnings'],['bike','Programa de buenos conductores','academy']])add(icon,text,()=>account(view))
+   notifications();add('shield','Seguridad',()=>account('security'))
    add('user','Cerrar sesión',()=>$('logout').click())
    d.showModal();return
   }
   add('clock','Historial de viajes',()=>account(uid?'passengerHistory':'login'))
   for(const [i,t] of [['food','Envío de comida'],['box','Entregas']])add(i,t,()=>list(t).textContent='Servicio todavía no disponible en Pachacámac.','Próximamente')
   add('save','Mis direcciones',addresses)
+  notifications()
   add('shield','Seguridad',()=>account('security'))
   if(uid&&!native&&(!$('review').hidden||!$('mfa').hidden)){
    add('shield','Panel de operaciones',()=>account($('review').hidden?'security':'review'),$('review').hidden?'Validar segundo factor':'Zonas, tarifas y flota')

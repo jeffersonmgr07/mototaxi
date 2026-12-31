@@ -398,3 +398,19 @@ body #list:not(.accountList) button#listMenu.roundX,[data-screen=academy] #accou
 #defaultMoto:has(+img:not([hidden])),#portraitBox:has(#defaultMoto:not(:empty)) label>span{display:none}
 .nearMoto svg{width:34px;filter:drop-shadow(0 2px 3px #152f2755)}
 #profile input:disabled,#profile select:disabled{opacity:1;background:#f4f6f3;color:#304735}
+/* Viajes. Reservar la altura del mapa al agregar unidades. */
+#panel #units article{box-sizing:border-box;padding:16px;margin:12px 0;background:white;border:1px solid #d7e2d6;box-shadow:0 3px 12px #0b342008;border-radius:20px;min-width:0;overflow-wrap:anywhere}
+#panel #units .rideSummary{display:block;border-radius:12px;background:#e9f5e4;padding:10px 12px;font-size:15px;color:#214e32}
+#units .rideEta{font-size:14px;line-height:20px;min-height:20px;color:#40584a;margin:10px 0}
+#panel #units .vehicle b{font-size:16px}
+#panel #units .vehicle small{display:block}
+#units .groupTotal{display:block;margin:16px 0}
+#panel #units button.cancelRide{color:#9e362a;background:#fff6f3;border:1px solid #efddd9;padding:10px 12px;margin-top:14px;font-size:14px}
+#panel :is(#board,#units,#live,#tripMap,#units details,#units .payment,#units .people){max-width:100%;min-width:0;box-sizing:border-box}
+#units .people>div{min-width:0;overflow-wrap:anywhere}
+#units .people button{flex-shrink:0}
+#units .pairBtns{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.inRide #panel #board:not([hidden]){position:relative;inset:auto;max-height:none;padding:12px;margin:0 auto;overflow:visible}
+body.inRide #panel #live{width:100%;max-width:640px;margin-inline:auto}
+body.inRide #panel #tripMap{height:clamp(210px,35svh,360px)}
+@media(prefers-reduced-motion:no-preference){.leaflet-marker-icon.nearMoto{transition:transform 1.3s linear}.leaflet-zoom-anim .nearMoto{transition:none}}

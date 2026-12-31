@@ -33,7 +33,17 @@ public final class TripGps extends Service implements LocationListener {
   try{
    startForeground(27,n);
    manager=getSystemService(LocationManager.class);
-   manager.requestLocationUpdates(LocationManager.GPS_PROVIDER,5000,0,this);
+   boolean registered=false;
+   for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER}){
+    try{
+     if(!manager.isProviderEnabled(provider))continue;
+     manager.requestLocationUpdates(provider,5000,0,this);
+     registered=true;
+     Location recent=manager.getLastKnownLocation(provider);
+     if(recent!=null)onLocationChanged(recent);
+    }catch(IllegalArgumentException ignored){}
+   }
+   if(!registered){stopSelf();return START_NOT_STICKY;}
    active=ride;last=SystemClock.elapsedRealtime();
 
    main.postDelayed(new Runnable(){public void run(){
@@ -75,7 +85,7 @@ public final class TripGps extends Service implements LocationListener {
   });
  }
  public void onStatusChanged(String p,int status,Bundle b){}
- public void onProviderDisabled(String p){stopSelf();}
+ public void onProviderDisabled(String p){/* Keep listening to the remaining provider. */}
  public void onProviderEnabled(String p){}
  public void onDestroy(){
   active="";stopped=true;main.removeCallbacksAndMessages(null);

@@ -11,7 +11,7 @@ async function sync(){
   const res=await fetch('https://efoymqtsceiouueiezxa.supabase.co/rest/v1/rpc/moto_follow',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({code}),cache:'no-store',signal:AbortSignal.timeout(10000)})
   if(!res.ok)throw Error()
   const {status,fix}=await res.json()
-  if(!status){ended=true;clearMap();label.textContent='El viaje terminó o el enlace ya no está disponible';return}
+  if(!status){ended=true;clearMap();label.textContent='El enlace ya no está disponible';return}
   if(!fix||document.hidden){clearMap();label.textContent='Esperando señal GPS reciente';return}
   const pos=[fix.lat,fix.lon]
   if(!map){

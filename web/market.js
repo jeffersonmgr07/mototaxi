@@ -39,7 +39,7 @@ function selector(box,start,min,max,onChange=()=>{},step=10){
  button(line,'+',()=>{value=Math.min(max,value+step);draw()})
  return ()=>value
 }
-const point=name=>name.match(/\((-?[\d.]+), (-?[\d.]+)\)$/)?.slice(1).map(Number)
+const point=name=>String(name).match(/\(\s*(-?[\d.]+),\s*(-?[\d.]+)\s*\)\s*$/)?.slice(1).map(Number)
 export function market(api,run,refresh,startNative,listen=async()=>{}){
  const rpc=(op,data={})=>api('/rest/v1/rpc/moto_market',{op,data})
  const board=$('board'),live=$('live'),feed=$('feed')
@@ -92,7 +92,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   },()=>{note.textContent='Revisa el permiso y la señal GPS.'},{enableHighAccuracy:true,maximumAge:3000,timeout:15000})
  }
  const detailCache=new Map(),readIds=new Map()
- let autoGps='',chatVersion=0,expandedRide=''
+ let cardVersion='',autoGps='',chatVersion=0,expandedRide=''
  function chat(t,key){
   const d=$('contactDialog'),info=$('contactInfo'),version=++chatVersion
   info.replaceChildren();d.dataset.key=key
@@ -141,7 +141,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   if(ride&&!rows.some(t=>t.ride===ride&&t.me))stop()
   live.hidden=!rows.length
   for(const id of detailCache.keys())if(!rows.some(t=>t.ride===id))detailCache.delete(id)
-  if(!rows.length){expandedRide='';autoGps='';signature='';$('units').replaceChildren();if(pins)pins.clearLayers();return}
+  if(!rows.length){cardVersion='';expandedRide='';autoGps='';signature='';$('units').replaceChildren();if(pins)pins.clearLayers();return}
   if(!map){
    map=L.map('tripMap')
    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map)
@@ -168,27 +168,40 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    L.polyline(curve,{color:'#405e2d',weight:5}).addTo(pins)
   }
   dot(from,'Recojo',svg('user'));dot(to,'Destino',svg('flag'))
-  const box=$('units');box.replaceChildren()
+  const box=$('units')
+  const oldScroll=window.scrollY
+  const fragment=document.createDocumentFragment()
+  const view=JSON.stringify(rows.map(t=>[t.ride,t.status,t.riders,t.fare,t.on_way,t.last_message,t.searching,t.people,t.unit_no,detailCache.get(t.ride)?.p,readIds.get(t.ride)]))
+  const same=cardVersion===view&&box.childElementCount>0
   $('gps').hidden=true
-  const group=rows.length>1&&rows.every(t=>!t.me)
+  const group=rows.some(t=>t.people>3)&&rows.every(t=>!t.me)
   if(group){
-   rows.sort((a,b)=>a.plate.localeCompare(b.plate))
-   put(box,'h2',rows.length+' unidades activas · '+money(rows.reduce((n,t)=>n+t.fare,0)))
-   put(box,'p','Reparte a los pasajeros según las plazas. Espera a la última unidad antes de salir y acuerden partir juntos. Al llegar al destino, paga a cada conductor su tarifa por separado.').className='groupNote'
+   rows.sort((a,b)=>a.unit_no-b.unit_no)
+   put(fragment,'h2',rows.length+' unidades activas · '+money(rows.reduce((n,t)=>n+t.fare,0)))
+   put(fragment,'p','Reparte a los pasajeros según las plazas. Espera a la última unidad antes de salir y acuerden partir juntos. Al llegar al destino, paga a cada conductor su tarifa por separado.').className='groupNote'
   }
   for(const t of rows){
    const p=detailCache.get(t.ride).p,started=t.status==='started',arrived=t.status==='arrived'
-   const card=put(box,'article',''),target=started?to:from
-   if(!t.me&&!started){
-    button(card,t.people>3?'Cancelar unidad '+t.plate:'Cancelar viaje',()=>cancelRide(t)).className='alt'
-    if(t.people>3&&t===rows[0]&&(group||t.searching)&&!rows.some(r=>r.status==='started'))button(box,'Cancelar todo el grupo',()=>cancelRide(t,true)).className='alt'
-   }
-   const pos=t.fix&&Date.now()-Date.parse(t.fix.seen)<60000?[t.fix.lat,t.fix.lon]:null
+   const card=put(fragment,'article',''),target=started?to:from
+   const pos=t.fix&&Number.isFinite(t.fix.lat)&&Number.isFinite(t.fix.lon)&&Date.now()-Date.parse(t.fix.seen)<45000?[t.fix.lat,t.fix.lon]:null
    if(pos)dot(pos,t.plate,moto(p.color))
    path(pos||from,pos?target:to)
    const minutes=pos&&target?Math.max(1,Math.ceil(L.latLng(pos).distanceTo(target)*1.3/250)):0
    const eta=minutes?new Date(Date.now()+minutes*60000).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',timeZone:'America/Lima'}):''
-   put(card,'h2',t.me?(started?'Dirígete al destino':arrived?'Espera a tu pasajero':'Dirígete al punto de recojo'):arrived?'Tu conductor llegó':started?(eta?'Llegarás aprox. a las '+eta:'En viaje'):minutes?'El conductor llegará en ~'+minutes+' min':'Tu conductor está en camino')
+   const label=group?'Conductor '+t.unit_no:'Tu conductor'
+   const title=t.me?(started?'Dirígete al destino':arrived?'Espera a tu pasajero':'Dirígete al punto de recojo'):
+    started?(group?label+' · En viaje':'En viaje'):label+(arrived?' llegó al recojo':' está en camino')
+   card.dataset.ride=t.ride
+   put(card,'h2',title)
+   if(!t.me){
+    put(card,'b',[p.name||t.name||'Conductor',t.riders+(t.riders===1?' plaza':' plazas'),money(t.fare)].join(' · ')).className='rideSummary'
+    const estimate=put(card,'p',arrived?'Listo para abordar':!eta?'Estimación temporalmente no disponible':started?'Llegarás aprox. a las '+eta:'Llegada al recojo en ~'+minutes+' min')
+    estimate.className='rideEta'
+    if(same){
+     const current=Array.from(box.querySelectorAll('article')).find(c=>c.dataset.ride===t.ride)
+     if(current)current.querySelector('.rideEta').textContent=estimate.textContent
+    }
+   }
    if(t.me){
     put(card,'b','Tarifa del servicio · '+money(t.fare)+' · '+t.riders+(t.riders===1?' pasajero':' pasajeros'))
     if(target&&!arrived){
@@ -196,9 +209,14 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
      a.className='navigate';a.href='https://www.google.com/maps/dir/?api=1&destination='+target.join(',')
     }
     $('gps').dataset.ride=t.ride
-    if(service&&!background&&autoGps!==t.ride){
+    if(autoGps!==t.ride&&!background){
+     if(locationFix&&Date.now()-locationFix.timestamp<15000&&locationFix.coords.accuracy<=150){
+      const c=locationFix.coords
+      rpc('gps',{ride:t.ride,lat:c.latitude,lon:c.longitude,accuracy:Math.ceil(c.accuracy)}).catch(()=>{})
+     }
      autoGps=t.ride
-     if(await startNative(t.ride))ride=t.ride
+     if(service&&await startNative(t.ride))ride=t.ride
+     else if(navigator.geolocation?.watchPosition)$('gps').onclick()
     }
     const tracking=service&&window.Vault.currentGps()
     bg.hidden=!service||!!tracking||watch===null
@@ -208,10 +226,10 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    }else{
     const head=put(card,'div','');head.className='vehicle'
     const data=put(head,'div','')
-    put(data,'b',[t.model||'Mototaxi',p.color].filter(Boolean).join(' · '))
-    put(data,'strong',t.plate)
+    put(data,'b',(t.model||'Mototaxi')+' · '+t.plate)
+    if(p.color)put(data,'small',p.color)
     put(head,'span','').innerHTML=moto(p.color)
-    if(!pos&&!arrived)put(card,'small','Esperando ubicación del conductor')
+
    }
    if(arrived){
     if(t.boarding){
@@ -226,7 +244,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    const panel=group?put(card,'details',''):card
    if(group){
     panel.open=expandedRide===t.ride
-    const heading=put(panel,'summary',(p.name||t.name||'Conductor')+' · '+t.riders+(t.riders===1?' plaza':' plazas')+' · '+money(t.fare)+(t.last_message&&t.last_message!==readIds.get(t.ride)?' · Mensaje nuevo':'')+' · Contacto y pago')
+    const heading=put(panel,'summary',(started?'Ver datos de contacto y pago':'Ver datos de contacto')+(t.last_message&&t.last_message!==readIds.get(t.ride)?' · Mensaje nuevo':''))
     heading.onclick=e=>{
      e.preventDefault()
      expandedRide=panel.open?'':t.ride
@@ -254,6 +272,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    })
    call.insertAdjacentHTML('afterbegin',svg('phone'))
    if(!t.me){
+    if(started){
     const pay=put(panel,'div','');pay.className='payment'
     put(pay,'b','Pagar al conductor '+money(t.fare))
     for(const k of ['Yape','Plin']){
@@ -263,7 +282,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
      })
     }
     if(!p.yape&&!p.plin)put(pay,'small','Consulta la forma de pago con tu conductor.')
-    put(pay,'small','Ensayo sin transferencias reales')
+    }
     const actions=put(panel,'div','');actions.className='pairBtns'
     button(actions,'Seguridad',()=>{
      const d=$('contactDialog'),info=$('contactInfo')
@@ -281,7 +300,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
      await rpc('unshare',{ride:t.ride});detailCache.delete(t.ride);await poll()
     })).className='alt'
     button(actions,'Compartir mi viaje',async e=>{
-     if(!await ask('Quien reciba el enlace podrá seguir esta mototaxi durante el viaje por hasta 3 horas. Puedes desactivar el enlace en cualquier momento.'))return
+     if(!await ask('Quien reciba el enlace podrá seguir esta mototaxi durante el viaje, hasta por 3 horas. Puedes dejar de compartir en cualquier momento.'))return
      let token
      try{
       token=(await rpc('share',{ride:t.ride})).token
@@ -293,8 +312,17 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
      try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);e.target.textContent='Viaje copiado'}}catch(err){if(err.name!=='AbortError')await ask('Copia el mensaje para compartirlo',{input:text})}
     }).className='alt'
    }
+   if(!t.me&&!started)button(card,group?'Cancelar unidad '+t.plate:'Cancelar viaje',()=>cancelRide(t)).className='alt cancelRide'
   }
-  itinerary(box,rows[0].pickup,rows[0].destination)
+  itinerary(fragment,rows[0].pickup,rows[0].destination)
+  if(group){
+   put(fragment,'b','Total de unidades activas · '+money(rows.reduce((n,t)=>n+t.fare,0))).className='groupTotal'
+   if((rows.length>1||rows[0].searching)&&!rows.some(t=>t.status==='started'))button(fragment,'Cancelar todo el grupo',()=>cancelRide(rows[0],true)).className='alt cancelRide'
+  }
+  if(!same&&stamp===epoch){
+   box.replaceChildren(fragment);cardVersion=view
+   if(signature&&oldScroll>0)window.scrollTo(0,oldScroll)
+  }
   if(map.getSize().x&&pts.length&&(signature!==key||pts.some(p=>!map.getBounds().contains(p))))map.fitBounds(pts,{padding:[65,62],maxZoom:16})
   signature=map.getSize().x?key:''
  }
@@ -366,6 +394,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   if(owner!==s.id){automatic=false;owner=s.id;selected.clear();manualPrice=s.offer;rendered=''}
   $('proposal').hidden=true
   showPreview(s.pickup,s.destination)
+  automatic=s.automatic===true
   const available=s.bids.filter(b=>left(b.expires)>0&&left(s.expires)>0)
   async function confirmBids(picked){
    if(accepting||!left(s.expires)||picked.some(b=>!left(b.expires)))return 'La oferta venció. Revisa las opciones disponibles.'
@@ -375,11 +404,11 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
     offers({});await refresh();await poll()
    }finally{accepting=false}
   }
-  const match=available.find(b=>b.price===s.offer&&b.capacity>=s.people)
-  if(automatic&&match&&!sheet.open&&!accepting&&!document.hidden&&document.body.dataset.screen==='market'&&document.body.classList.contains('accountView')){
+  const match=available.find(b=>b.price===s.offer&&b.capacity>=Math.min(3,s.people-(s.covered||0)))
+  if(automatic&&match&&!document.querySelector('dialog[open]')&&!sheet.open&&!accepting&&!document.hidden&&['market','trip'].includes(document.body.dataset.screen)&&document.body.classList.contains('accountView')){
    run(()=>confirmBids([match]));return
   }
-  const key=JSON.stringify([s.id,s.offer,s.expires,s.passes,s.covered,s.viewers,!!left(s.expires),available])
+  const key=JSON.stringify([s.id,s.offer,s.expires,s.passes,s.covered,s.automatic,s.viewers,!!left(s.expires),available])
   if(!force&&key===rendered)return
   rendered=key;board.replaceChildren()
   board.classList.toggle('hasOffers',available.length>0&&!s.assigned)
@@ -437,13 +466,18 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
     }))
     raise.hidden=manualPrice===s.offer
    }
-   if(s.people<=3){
+   }
+   {
     const toggle=put(board,'label','');toggle.className='automatic'
     const c=put(toggle,'input','');c.type='checkbox';c.checked=automatic
     put(toggle,'span','Aceptar automáticamente por '+money(s.offer))
-    c.onchange=()=>{automatic=c.checked;if(automatic)poll()}
+    c.onchange=async()=>{
+     c.disabled=true
+     try{await rpc('auto_offer',{id:s.id,price:s.offer,enabled:c.checked});automatic=c.checked;rendered='';await poll()}
+     catch{c.checked=!c.checked;$('marketError').textContent='No se pudo cambiar la aceptación automática.'}
+     finally{c.disabled=false}
+    }
    }
-  }
   }
   const cancel=button(board,s.assigned?'Cancelar solo la búsqueda pendiente':'Cancelar solicitud',async()=>{if(!s.assigned||await ask('Conservarás las unidades confirmadas. Quedarán '+(s.people-s.covered)+' pasajeros sin plaza.',{yes:'Dejar de buscar'}))cancelSearch(s.id)});cancel.className='alt cancel'
   if(available.length)board.prepend(cancel)
@@ -540,9 +574,10 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    put(card,'div',metrics(f)).className='metricsTrip'
    if(f.mine)put(card,'small','Tu oferta '+money(f.mine))
    if((drafts.get(f.id)-f.offer)%50)drafts.delete(f.id)
-   const read=selector(card,Math.min(f.maximum,Math.max(f.offer,drafts.get(f.id)||f.mine||f.offer)),f.offer,f.maximum,v=>{drafts.set(f.id,v);send.textContent='Enviar oferta'},50)
+   const bidLabel=value=>value>f.offer?'Enviar contraoferta':f.automatic?'Aceptar viaje':'Enviar propuesta'
+   const read=selector(card,Math.min(f.maximum,Math.max(f.offer,drafts.get(f.id)||f.mine||f.offer)),f.offer,f.maximum,v=>{drafts.set(f.id,v);send.textContent=bidLabel(v)},50)
    const act=op=>()=>run(async()=>{if(!subscribed||!left(f.expires))return 'Solicitud vencida';await rpc(op,{id:f.id,amount:f.offer,price:read(),minutes:estimate(f)});await inbox()})
-   const send=button(card,f.mine?'Actualizar propuesta':'Enviar oferta',act('bid'))
+   const send=button(card,f.mine?'Actualizar propuesta':bidLabel(read()),act('bid'))
    if(f.mine)button(card,'Retirar',act('withdraw')).className='alt'
    else button(card,'Rechazar',()=>run(async()=>{
     await rpc('pass',{id:f.id,amount:f.offer})
@@ -614,7 +649,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   finally{loading=false}
  }
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){if($('contactDialog').open)$('contactDialog').close();if(watch!==null){stop();$('gpsNote').textContent='GPS pausado. Vuelve a activarlo.'}}
+  if(document.hidden){if($('contactDialog').open)$('contactDialog').close();if(watch!==null){autoGps='';stop();$('gpsNote').textContent='GPS pausado. Vuelve a activarlo.'}}
   else if(timer)poll()
  })
  return {reset,start:()=>{

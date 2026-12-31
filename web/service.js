@@ -27,16 +27,17 @@ export function community(api,run,home,icon){
    const form=put(dialog,'form','')
    const title=put(form,'h2',t.passenger?'Califica al conductor':'Califica al pasajero')
    const summary=put(form,'div','')
-   if(t.passenger)put(summary,'small','Tu última carrera fue a:')
+   put(summary,'small',t.passenger?'Tu última carrera fue a':'Este servicio fue a')
    put(summary,'b',t.destination.split(' (')[0])
-   if(t.passenger){
-    put(summary,'strong','Datos del conductor')
+   {
+    put(summary,'strong',t.passenger?'Datos del conductor':'Datos del cliente')
     api('/rest/v1/rpc/moto_market',{op:'rating_info',data:{ride:t.id}}).then(info=>{
      if(!info)return
      const photo=put(summary,'span','','driverFace')
      if(info.avatar?.startsWith('data:image/jpeg;base64,'))put(photo,'img','').src=info.avatar
-     else if(icon)photo.innerHTML=icon(info.unit?.color)
-     put(summary,'span',[info.name||'Conductor','Mototaxi',info.unit?.model,info.unit?.plate].filter(Boolean).join(' · '))
+     else if(t.passenger&&icon)photo.innerHTML=icon(info.unit?.color)
+     else photo.textContent=(info.name||'P')[0]
+     put(summary,'span',!t.passenger?(info.name||'Pasajero'):[info.name||'Conductor','Mototaxi',info.unit?.model,info.unit?.plate].filter(Boolean).join(' · '))
     }).catch(()=>put(summary,'small','Datos no disponibles.'))
    }
    let stars=0

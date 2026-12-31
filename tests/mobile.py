@@ -41,6 +41,16 @@ m.start()
 await m.plan(a,z,1)
 window.expireOffer=()=>{search.bids[0].expires=new Date(0).toISOString()}
 window.newOffer=()=>{search.bids[0].expires=expires;m.start()}
+window.tripStage=(stage)=>{
+ rides[0].status=stage==='arrived'?'arrived':'started'
+ if(stage==='group'){
+  rides[0].people=5;rides[0].unit_no=1
+  rides.push({...rides[0],unit_no:2,ride:'def',plate:'MDT002',status:'accepted',fix:null})
+ }
+ if(stage==='both')rides[1].status='started'
+ if(stage==='stale')rides[0].fix=null
+ m.start()
+}
 window.driverDemo=()=>{m.reset();document.body.classList.remove('inRide');document.body.dataset.screen='driver';document.getElementById('driver').open=true;document.getElementById('checkOffers').click()}
 """,content_type="application/javascript"))
  t.goto('http://127.0.0.1:%d/'%srv.server_port)
@@ -77,12 +87,32 @@ window.driverDemo=()=>{m.reset();document.body.classList.remove('inRide');docume
   if i==2:
    assert t.locator('.tripPin').count()==3
    assert 'Rojo' in t.locator('#units').inner_text()
-   assert '900000001' in t.locator('#units').inner_text()
+   assert '900000001' not in t.locator('#units').inner_text()
    t.locator('.people').get_by_text('Llamar').click()
    assert t.locator('#contactInfo a').last.get_attribute('href')=='tel:+51900000001'
    assert t.locator('#contactInfo a').first.get_attribute('href')=='https://wa.me/51900000001'
    assert '900000001' not in t.locator('#contactInfo').inner_text()
    t.locator('#contactDialog button').click()
+   t.evaluate("tripStage('arrived')")
+   t.get_by_text('Listo para abordar').wait_for()
+   assert not t.locator('.payment').count()
+   t.evaluate("tripStage('started')")
+   t.locator('.payment').wait_for()
+   assert '900000001' in t.locator('#units').inner_text()
+   assert 'Llegarás aprox.' in t.locator('.rideEta').inner_text()
+   t.evaluate("tripStage('group')")
+   t.locator('article[data-ride=def]').wait_for()
+   assert t.locator('#units .payment').count()==1
+   t.evaluate("tripStage('both')")
+   t.get_by_text('Conductor 2 · En viaje').wait_for()
+   assert t.locator('#units .payment').count()==2
+   assert 'no disponible' in t.locator('.rideEta').last.inner_text()
+   for width in (320,360,390,430):
+    t.set_viewport_size({'width':width,'height':800})
+    assert t.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+   t.evaluate("tripStage('stale')")
+   t.wait_for_function("document.querySelector('.rideEta').textContent.includes('no disponible')")
+   assert t.locator('#units h2').filter(has_text='En viaje').count()==2
    t.evaluate("driverDemo()")
  assert not errors,errors
  b.close()
