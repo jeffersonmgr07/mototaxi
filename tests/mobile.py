@@ -64,7 +64,7 @@ window.driverDemo=()=>{m.reset();document.body.classList.remove('inRide');docume
    t.locator('#board').get_by_text('Cancelar solicitud',exact=True).click()
    t.locator('#keepSearch').click()
    assert t.locator('#board.hasOffers .bidCard').count()==2
-   assert '≈ 3 min' in t.locator('#board').inner_text()
+   assert 'Llegada aprox.: 3 min' in t.locator('#board').inner_text()
    assert t.locator('[data-bid]').first.evaluate("e=>!!e.style.getPropertyValue('--remaining')")
    t.get_by_text('Rechazar',exact=True).last.click()
    t.wait_for_function("document.querySelectorAll('#board .bidCard').length===1")
@@ -78,8 +78,9 @@ window.driverDemo=()=>{m.reset();document.body.classList.remove('inRide');docume
    assert 'Rojo' in t.locator('#units').inner_text()
    assert '900000001' in t.locator('#units').inner_text()
    t.locator('.people').get_by_text('Llamar').click()
-   assert t.locator('#contactInfo a').first.get_attribute('href')=='tel:+51900000001'
-   assert t.locator('#contactInfo a').last.get_attribute('href')=='https://wa.me/51900000001'
+   assert t.locator('#contactInfo a').last.get_attribute('href')=='tel:+51900000001'
+   assert t.locator('#contactInfo a').first.get_attribute('href')=='https://wa.me/51900000001'
+   assert '900000001' not in t.locator('#contactInfo').inner_text()
    t.locator('#contactDialog button').click()
    t.evaluate("driverDemo()")
  assert not errors,errors

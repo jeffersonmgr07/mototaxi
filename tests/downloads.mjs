@@ -9,8 +9,8 @@ console.log('Download center and DOM bindings OK')
 const center=readFileSync('web/descargas/index.html','utf8')
 assert(!center.includes('<select')&&!center.includes('versions.js'))
 assert.equal((center.match(/\.apk"/g)||[]).length,2)
-assert.deepEqual([...new Set(center.match(/piloto-v[^"/]+/g))],['piloto-v0.9.7-ensayo'])
-for(const role of ['Conductor','Pasajero'])assert(center.includes('/piloto-v0.9.7-ensayo/Mototaxi-'+role+'.apk'))
+assert.deepEqual([...new Set(center.match(/piloto-v[^"/]+/g))],['piloto-v0.9.8-ensayo'])
+for(const role of ['Conductor','Pasajero'])assert(center.includes('/piloto-v0.9.8-ensayo/Mototaxi-'+role+'.apk'))
 for(const hostname of ['descargas.motodriver.lat','app.motodriver.lat','appassets.androidplatform.net']){
  let next=''
  vm.runInNewContext(readFileSync('web/download-host.js','utf8'),{location:{hostname,pathname:'/',replace:path=>next=path}})
