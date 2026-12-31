@@ -1,3 +1,4 @@
+import {svg} from './city.js'
 import {countries} from './countries.js'
 const $=id=>document.getElementById(id)
 function add(box,tag,text='',cls=''){
@@ -14,7 +15,7 @@ function button(box,title,fn){
 }
 function sheet(title){
  const d=add(document.body,'dialog','','mdPrompt care')
- button(d,'Cerrar',()=>d.close()).className='plain'
+ const x=button(d,'×',()=>d.close());x.className='roundX';x.ariaLabel='Cerrar'
  add(d,'h2',title);d.onclose=()=>d.remove();d.showModal()
  return d
 }
@@ -35,8 +36,10 @@ function submit(form,title,fn){
 }
 export function report(rpc,t,passenger,kind){
  const incident=kind==='incident',lost=kind==='lost'
- const d=sheet(incident?'Reportar incidente':lost?'Olvidé un objeto':'Objeto encontrado')
+ const modal=sheet(incident?'Reportar incidente':lost?'Olvidé un objeto':'Objeto encontrado')
+ const d=add(modal,'div')
  function describe(){
+  d.replaceChildren()
   if(lost)add(d,'p','MotoDriver no se responsabiliza por objetos olvidados o extraviados, pero puede ayudar con el seguimiento y la recuperación, sin limitar las responsabilidades legales que correspondan.')
   const form=add(d,'form'),choices=passenger?['Mala conducción','Vehículo malogrado o en mal estado','Problemas con el cobro','Incidentes de seguridad']:['Pasajero ensució el vehículo','Daños ocasionados al vehículo','Problemas con el pago']
   const category=incident&&field(form,'Categoría','select',[...choices,'Agresión o comportamiento inapropiado','Otros incidentes'])
@@ -44,21 +47,21 @@ export function report(rpc,t,passenger,kind){
   desc.minLength=3;desc.maxLength=1500
   submit(form,'Enviar reporte',async()=>{
    await rpc('report',{ride:t.id,kind,category:incident?category.value:'Objeto',description:desc.value.trim()})
-   form.remove();add(d,'p','Nuestro equipo de soporte analizará tu caso y se pondrá en contacto contigo a la brevedad posible. Gracias por ayudarnos a mejorar nuestros servicios.')
+   d.replaceChildren();add(d,'p','Nuestro equipo de soporte analizará tu caso y se pondrá en contacto contigo a la brevedad posible. Gracias por ayudarnos a mejorar nuestros servicios.')
   })
  }
  if(!lost)return describe()
  add(d,'p','Puedes coordinar la recuperación con el conductor si autorizó el contacto.'+(t.recent_trip?' Es posible que todavía esté cerca de la zona.':''))
  const links=add(d,'div','Consultando disponibilidad…')
  rpc('recover',{ride:t.id}).then(({phone})=>{
-  links.textContent='Contacto no disponible. Puedes solicitar ayuda a soporte.'
+  links.className='contactNote';links.textContent='El conductor no ha dejado un número de contacto. Puedes solicitar ayuda a soporte.'
   if(!/^\+[1-9]\d{6,14}$/.test(phone))return
-  links.textContent=''
-  add(links,'a','Contactar por WhatsApp').href='https://wa.me/'+phone.slice(1)
+  links.textContent='';next.textContent='No obtuve respuesta del conductor'
+  const wa=add(links,'a','Contactar por WhatsApp');wa.insertAdjacentHTML('afterbegin',svg('whatsapp'));wa.href='https://wa.me/'+phone.slice(1)
   add(links,'a','Llamar al conductor').href='tel:'+phone
  }).catch(()=>links.textContent='Sin conexión. Puedes reintentar desde el historial.')
  add(d,'p','Ten en cuenta que el conductor podría incurrir en gastos de traslado y tiempo adicional para regresar a tu punto de encuentro. Agradecemos tu consideración.')
- const next=button(d,'No obtuve respuesta del conductor',()=>{next.remove();links.remove();describe()})
+ const next=button(d,'Contactar con soporte',()=>{next.remove();links.remove();describe()})
 }
 export function safety(rpc,uid,driver){
  let stamp=0
@@ -100,7 +103,7 @@ export function safety(rpc,uid,driver){
    })
    if(driver){
     const label=add(box,'label'),check=add(label,'input');check.type='checkbox';check.checked=!!data.recovery_phone
-    label.append(' Permitir que el pasajero me contacte por objetos olvidados durante el plazo de recuperación de viajes recientes.')
+    label.append(' Permitir que el pasajero me contacte por objetos olvidados durante las '+(data.hours||24)+' horas posteriores a la finalización del servicio.')
     check.onchange=async()=>{
      check.disabled=true
      try{
@@ -122,27 +125,37 @@ export async function vehicle(rpc,api,uid,icon){
  const v=await rpc('my_vehicle')
  if(uid()!==id||!v.plate)return
  add(box,'h3','Mi vehículo')
- add(box,'p',[v.brand,v.model,v.color,v.plate,v.state==='approved'?'Aprobado':v.state].filter(Boolean).join(' · '))
+ add(box,'div','','unitAvatar').innerHTML=icon(v.color)
+ add(box,'p',[v.brand,v.model,v.year,v.color,v.plate,v.state==='approved'?'Aprobado':v.state==='pilot'?'Piloto autorizado':v.state].filter(Boolean).join(' · '))
  $('defaultMoto').innerHTML=icon(v.color)
  if(v.change)add(box,'b','Cambio de unidad · '+v.change)
- if(!v.change||['Aprobada','Rechazada'].includes(v.change)){
-  button(box,'Solicitar cambio de vehículo',async()=>{
-   await rpc('change_request');await vehicle(rpc,api,uid,icon)
-  })
- }
- if(v.change!=='Autorizada')return
- button(box,'Registrar nueva unidad',()=>{
-  const d=sheet('Nueva unidad'),form=add(d,'form'),inputs={},files={}
-  for(const [k,l] of Object.entries({plate:'Placa',brand:'Marca',model:'Modelo registrado',year:'Año',color:'Color'})){
+ if(v.note)add(box,'p',v.note)
+ if(v.change==='En revisión')return
+ if(v.state==='pilot')add(box,'small','Puedes enviar una solicitud. Para aprobarla se requiere un expediente completo.')
+ button(box,'Solicitar cambio de vehículo',()=>{
+  const d=sheet('Cambio de vehículo'),form=add(d,'form'),inputs={},files={}
+  add(form,'p','Ingresa los datos de tu nuevo vehículo. Nuestro equipo revisará la información y documentación antes de autorizar el cambio.')
+  const models=v.models||[]
+  const model=inputs.model=field(form,'Modelo registrado','select',models.map(m=>m.model))
+  const brand=inputs.brand=field(form,'Marca');brand.readOnly=true
+  model.onchange=()=>brand.value=models.find(m=>m.model===model.value)?.brand||''
+  model.onchange()
+  for(const [k,l] of Object.entries({plate:'Placa',year:'Año',color:'Color'})){
    const input=inputs[k]=field(form,l);input.maxLength=k==='plate'?10:60
    if(k==='year'){input.type='number';input.min=1900;input.max=new Date().getFullYear()+1}
   }
+  const reason=field(form,'Motivo','select',['Avería','Cambio de unidad alquilada','Renovación','Compra','Venta','Cambio de propietario','Mantenimiento prolongado','Otro motivo'])
+  const detail=field(form,'Describe el motivo','textarea');detail.minLength=3;detail.maxLength=400
+  reason.onchange=()=>detail.parentElement.hidden=detail.disabled=reason.value!=='Otro motivo'
+  reason.onchange()
   for(const [k,l] of Object.entries(documents)){
    const f=files[k]=field(form,l);f.type='file';f.accept='image/jpeg,image/png,application/pdf'
   }
   add(form,'small','Hasta 4 MB por archivo. La unidad necesita aprobación antes de recibir viajes.')
   submit(form,'Enviar a revisión',async()=>{
    const {plate,...vehicle}=Object.fromEntries(Object.entries(inputs).map(([k,e])=>[k,e.value.trim()]))
+   const why=detail.disabled?reason.value:detail.value.trim()
+   if(why.length<3)throw Error('Describe el motivo.')
    const docs={}
    for(const [k,input] of Object.entries(files)){
     const f=input.files[0],ext=({'image/jpeg':'jpg','image/png':'png','application/pdf':'pdf'})[f.type]
@@ -150,7 +163,7 @@ export async function vehicle(rpc,api,uid,icon){
     docs[k]=id+'/'+k+'/'+crypto.randomUUID()+'.'+ext
     await api('/storage/v1/object/moto-evidence/'+docs[k],f)
    }
-   await rpc('change_submit',{plate:plate.toUpperCase(),vehicle,docs})
+   await rpc('change_submit',{plate:plate.toUpperCase(),vehicle,docs,reason:why})
    d.close();await reload()
   })
  })
@@ -203,6 +216,7 @@ export function operations(rpc,api,url){
      const prior=t.prior.vehicle
      if(prior)add(card,'p',[prior.brand,prior.model,prior.color].filter(Boolean).join(' · '))
      if(t.proposal){
+      if(t.proposal.reason)add(card,'p',t.proposal.reason)
       add(card,'p',[t.proposal.plate,...Object.values(t.proposal.vehicle)].join(' · '))
       for(const [k,title] of Object.entries(documents)){
        button(card,title,async()=>{
@@ -216,7 +230,7 @@ export function operations(rpc,api,url){
     }
     for(const item of t.log||[])add(card,'p',item.state+' · '+item.note)
     const states=op==='cases'?['En revisión','Recuperado','Resuelto'].filter(s=>s!=='Recuperado'||t.kind!=='incident'):
-      ({Solicitada:['Autorizada','Rechazada'],Autorizada:['Rechazada'],'En revisión':['Aprobada','Rechazada']})[t.state]
+      ({Solicitada:['Autorizada','Rechazada'],Autorizada:['Rechazada'],'En revisión':['Aprobada','Observada','Rechazada']})[t.state]
     if(!states||t.state==='Resuelto')continue
     const form=add(card,'form'),state=field(form,'Decisión','select',states)
     let seats

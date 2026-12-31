@@ -40,8 +40,11 @@ export function workspace(api,run,refresh,money,address,labels,uid){
       put('b',(labels[t.status]||t.status)+' · '+money(t.fare),row)
       if(!passenger&&t.status==='completed')put('small','Comisión '+money(t.fee)+' · Neto '+money(t.fare-t.fee),row)
       for(const [icon,stop] of [['●',t.pickup],['⚑',t.destination]])put('div',icon+'  '+address(stop),row).className='stopLine'
-      if(t.assigned!==false&&['completed','cancelled'].includes(t.status)){
-       const action=(title,kind)=>{const b=put('button',title,row);b.className='alt';b.onclick=()=>report(rpc,t,passenger,kind)}
+      const remaining=Date.parse(t.report_until)-Date.now()
+      if(remaining>0&&t.assigned!==false&&['completed','cancelled'].includes(t.status)){
+       const actions=put('div','',row);actions.className='historyActions'
+       setTimeout(()=>actions.remove(),remaining)
+       const action=(title,kind)=>{const b=put('button',title,actions);b.className='alt';b.onclick=()=>report(rpc,t,passenger,kind)}
        if(t.status==='completed')action(passenger?'Olvidé un objeto':'Objeto encontrado',passenger?'lost':'found')
        action('Reportar incidente','incident')
       }
@@ -51,31 +54,38 @@ export function workspace(api,run,refresh,money,address,labels,uid){
     more.onclick=()=>task(page);return page()
    }
    if(view==='earnings'){
-    const s=await rpc('earnings')
-    content.textContent='Ingresos generados · No acredita liquidaciones'
-    for(const [title,n] of [['Servicios completados',s.count],['Neto de hoy',s.today],['Total de tarifas',s.gross],['Comisiones',s.fees],['Total neto',s.gross-s.fees]]){
-     const row=put('article',title,content);put('b',title==='Servicios completados'?n+(n===1?' servicio':' servicios'):money(n),row)
-     const details=put('details','',row);put('summary','Ver detalles',details)
-     const list=put('div','',details),more=put('button','Ver más',details)
-     let offset=0,loading=false,done=false
-     const day=d=>new Date(d).toLocaleDateString('es-PE',{timeZone:'America/Lima'})
-     async function load(){
-      if(loading||done)return
-      loading=true;more.disabled=true
-      try{
-       const page=await rpc('history',{offset})
-       for(const t of page){
-        if(t.status!=='completed'||(title==='Neto de hoy'&&day(t.updated_at||t.created_at)!==day(Date.now())))continue
-        const amount=title==='Comisiones'?money(t.fee):title==='Total de tarifas'?money(t.fare):money(t.fare)+' − '+money(t.fee)+' = '+money(t.fare-t.fee)
-        put('p',day(t.updated_at||t.created_at)+' · '+address(t.destination)+' · '+amount,list)
-       }
-       offset+=page.length;done=page.length<30;more.hidden=done
-       if(done&&!list.childElementCount)put('p','Sin servicios para este período.',list)
-      }catch{more.textContent='Reintentar'}finally{more.disabled=false;loading=false}
-     }
-     details.ontoggle=()=>{if(details.open&&!offset)load()};more.onclick=load
+    content.textContent=''
+    put('h3','Ingresos generados',content)
+    const period=put('select','',content);period.setAttribute('aria-label','Periodo')
+    for(const [value,label] of Object.entries({today:'Hoy',yesterday:'Ayer',week:'Esta semana',last_week:'Semana pasada',month:'Este mes',last_month:'Mes pasado'}))period.add(new Option(label,value))
+    const summary=put('div','',content);summary.className='metrics'
+    const details=put('details','',content);details.className='incomeList'
+    put('summary','Ver detalles',details)
+    const list=put('div','',details),more=put('button','Ver más',details)
+    let offset=0
+    async function load(){
+     period.disabled=more.disabled=true
+     try{
+      const s=await rpc('income',{period:period.value,offset})
+      summary.replaceChildren()
+      for(const [label,n] of [['Servicios completados',s.count],['Total de tarifas',money(s.gross)],['Comisiones',money(s.fees)],['Ganancia neta',money(s.gross-s.fees)]]){
+       const card=put('div','',summary);put('small',label,card);put('b',n,card)
+      }
+      if(!s.count)put('p','Sin servicios en este periodo.',list)
+      for(const t of s.rows){
+       const row=put('section','',list)
+       put('small',new Date(t.updated_at).toLocaleString('es-PE',{timeZone:'America/Lima',dateStyle:'short',timeStyle:'short'}),row).className='chip'
+       put('small','Comisión '+money(t.fee),row).className='chip'
+       put('div',address(t.pickup)+' → '+address(t.destination),row)
+       put('b','Tarifa '+money(t.fare)+' · Neto '+money(t.fare-t.fee),row)
+      }
+      offset+=s.rows.length;more.hidden=offset>=s.count
+     }catch{more.hidden=false;more.textContent='Reintentar';details.open=true}
+     finally{period.disabled=more.disabled=false}
     }
-    return
+    period.onchange=()=>{offset=0;list.replaceChildren();summary.replaceChildren();return load()}
+    more.onclick=load
+    return load()
    }
    const rules=await rpc('bonuses'),key='mp-live:'+uid()
    content.textContent='Ingresa el monto que deseas recargar'
