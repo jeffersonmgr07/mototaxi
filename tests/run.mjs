@@ -42,6 +42,7 @@ try {
  await db.exec(readFileSync("supabase/postgis/20261230190000_mp_orders.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261230191000_minimum.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261230192000_groups.sql","utf8"))
+ await db.exec(readFileSync("supabase/postgis/20261230193000_support.sql","utf8"))
  console.log((await db.exec(readFileSync('tests/journey.sql','utf8'))).flatMap(r=>r.rows))
  await db.exec("select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false)")
  const approval=readFileSync('tests/files.mock.sql','utf8').replace("assert public.mototaxi('view')->>'available'='1000';",`
@@ -49,6 +50,13 @@ try {
  assert public.mototaxi('view')->>'available'='1000';
  perform set_config('request.jwt.claim.sub',a,true);
  perform public.moto_fleet('unit','{"plate":"ABC123","model":"Torito","seats":3,"enabled":true,"approved_areas":[],"blocked_areas":[]}');
+ perform public.moto_market('cases');perform public.moto_market('groups');perform public.moto_market('cancel_stats');
+ perform public.moto_market('addresses','{"revision":0,"items":[{"name":"Casa","lat":-12.2,"lng":-76.85}]}');
+ perform public.moto_market('emergency','{"contact":{"country":"PE","name":"Prueba","phone":"+51911111111","relation":"Amiga"}}');
+ assert public.moto_market('my_data')#>>'{emergency,relation}'='Amiga';
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ assert public.moto_market('my_data')->'emergency'='null'::jsonb;
+ begin perform public.moto_market('cases');raise exception 'ACL';exception when insufficient_privilege then null;end;
  `)
  console.log('Final approval and fleet', (await db.exec(approval)).flatMap(r=>r.rows))
  console.log((await db.exec(readFileSync("tests/group-live.sql","utf8"))).flatMap(r=>r.rows))

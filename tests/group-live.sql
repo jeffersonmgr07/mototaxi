@@ -91,8 +91,15 @@ begin
    perform public.mototaxi('arrive',k);
    perform public.moto_market('depart',v);
    perform public.mototaxi('finish',k);
+   perform public.moto_market('report',jsonb_build_object('ride',k,'kind','found','category','Objeto','description','Llaves'));
+   assert jsonb_array_length(public.moto_market('history'))>0;
    assert public.moto_follow(link)='{}'::jsonb;
    perform set_config('request.jwt.claim.sub',p::text,true);
+   assert public.moto_market('recover',v)='{}'::jsonb;
+   assert public.moto_market('rating_info',v)#>>'{unit,plate}'=v->>'plate';
+   assert jsonb_array_length(public.moto_market('notices'))>0;
+   perform public.moto_market('report',jsonb_build_object('ride',k,'kind','incident','category','Otros','description','Prueba'));
+   assert jsonb_array_length(public.moto_market('my_history'))>0;
    if jsonb_array_length(public.moto_market('tracking'))>0 then assert public.mototaxi('view')->>'status'='accepted';end if;
   end loop;
   assert public.moto_market('tracking')='[]'::jsonb;
