@@ -128,7 +128,12 @@ with sync_playwright() as p:
    t.route('**/session.js',lambda r:r.fulfill(content_type='application/javascript',body="""
 export const native=true,checked=x=>x,callback='',options={},settings={},call=()=>{},bindProfile=()=>{},doLogin=()=>{}
 export const auth={initialize:async()=>({}),onAuthStateChange:()=>{},getSession:async()=>({session:window.signed?{access_token:'dummy',user:{id:'dummy'}}:null})}
-export async function renderAccount(){document.getElementById('consent').checked=true;return true}
+export async function renderAccount(){
+ document.getElementById('consent').checked=true
+ const c=document.getElementById('country')
+ for(let n=0;n<120;n++)c.add(new Option(n===0?'🇵🇪 Perú +51':n===1?'🇨🇱 Chile +56':'País '+n,n===0?'PE':n===1?'CL':'t'+n))
+ return true
+}
 window.fetch=async(url,opts)=>{
  const op=JSON.parse(opts.body||'{}').op
  if(op==='pending'&&window.Vault.role()==='passenger'&&!window.rated)return Response.json([{id:'sample',destination:'Plaza de Armas',passenger:true}])
@@ -162,9 +167,23 @@ window.fetch=async(url,opts)=>{
     t.locator('#editPerson').click()
     assert t.locator('dialog #profile').is_visible()
     t.locator('dialog #mobile').fill('900000001')
+    t.locator('#country').click()
+    t.get_by_placeholder('Buscar país o prefijo').fill('+56')
+    t.get_by_role('button',name='🇨🇱 Chile +56').click()
+    assert t.locator('#mobile').input_value()=='900000001'
+    assert t.locator('#country').input_value()=='CL'
+    t.locator('#country').press('Enter')
+    t.get_by_placeholder('Buscar país o prefijo').press('Escape')
+    assert t.locator('#country').input_value()=='CL'
     t.locator('dialog[open] .careBar .roundX').click()
     t.locator('dialog #profile').wait_for(state='detached')
     assert t.locator('#mobile').input_value()!='900000001'
+    assert t.locator('#country').input_value()=='PE'
+    if role=='driver':
+     t.locator('#payInfo button').click()
+     t.locator('dialog[open] [name=yape]').fill('911111111')
+     t.locator('dialog[open] .primary').click()
+     t.get_by_text('Yape · 911111111',exact=True).wait_for()
     assert not t.locator('#refresh').is_visible()
     t.locator('#goMap').click()
     assert t.locator('#home').is_visible()==(role=='passenger')

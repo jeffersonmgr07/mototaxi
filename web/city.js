@@ -388,14 +388,18 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
    rpc('notices').then(rows=>{
     for(const t of rows){
      const label=({incident:'Incidente',found:'Objeto encontrado',lost:'Objeto olvidado'})[t.kind]
+     if(!t.ride){row(cases,'bell','Ayuda de seguridad · '+t.state,'',()=>{$('list').close();account('security')});continue}
      row(cases,'bell',label+' · '+t.state,address(t.destination),()=>{$('list').close();account(driver?'history':'passengerHistory')})
     }
    }).catch(()=>cases.textContent='No se pudieron consultar los reportes.')
-   if(driver)return
+   if(driver){
+    rpc('my_vehicle').then(v=>{if(v.change)row(cases,'bike','Cambio de vehículo · '+v.change,v.note||'',()=>{$('list').close();account('personal')})}).catch(()=>{})
+    return
+   }
    for(const id of ['verified','notice','progress','status']){
     if(native&&id==='progress')continue
     if((id==='status'&&$('active').hidden)||(id==='progress'&&$('progress').textContent.startsWith('Nueva')))continue
-    if($(id).textContent)row(alerts,'bell',$(id).textContent,'',()=>{$('list').close();account(id==='progress'?'driver':'trip')})
+    if($(id).textContent)row(alerts,'bell',$(id).textContent,'',()=>{$('list').close();account(id==='progress'?'driver':id==='verified'?'personal':'trip')})
    }
   })
   if(driver){

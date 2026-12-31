@@ -51,11 +51,14 @@ export function report(rpc,t,passenger,kind){
   })
  }
  if(!lost)return describe()
- add(d,'p','Puedes coordinar la recuperación con el conductor si autorizó el contacto.'+(t.recent_trip?' Es posible que todavía esté cerca de la zona.':''))
+ add(d,'p','Puedes coordinar la recuperación con el conductor si autorizó el contacto.'+(t.recent_trip&&Date.now()-Date.parse(t.updated_at)<15*60000?' Es posible que todavía esté cerca de la zona.':''))
  const links=add(d,'div','Consultando disponibilidad…')
  rpc('recover',{ride:t.id}).then(({phone})=>{
   links.className='contactNote';links.textContent='El conductor no ha dejado un número de contacto. Puedes solicitar ayuda a soporte.'
   if(!/^\+[1-9]\d{6,14}$/.test(phone))return
+  const remaining=Date.parse(t.report_until)-Date.now()
+  if(remaining<=0)return
+  if(Number.isFinite(remaining))setTimeout(()=>{links.replaceChildren();next.remove();links.textContent='El plazo de recuperación terminó.'},remaining)
   links.textContent='';next.textContent='No obtuve respuesta del conductor'
   const wa=add(links,'a','Contactar por WhatsApp');wa.insertAdjacentHTML('afterbegin',svg('whatsapp'));wa.href='https://wa.me/'+phone.slice(1)
   add(links,'a','Llamar al conductor').href='tel:'+phone
@@ -100,6 +103,17 @@ export function safety(rpc,uid,driver){
      localStorage.removeItem(key);d.close();await load()
     })
     if(c)button(d,'Eliminar contacto',async()=>{if(uid()===id){await rpc('emergency',{});localStorage.removeItem(key);d.close();await load()}})
+   })
+   button(box,'Ayuda por un incidente grave',()=>{
+    const d=sheet('Ayuda de seguridad')
+    add(d,'p','Puedes informar un incidente aunque ya no aparezca el botón del viaje. El equipo de soporte revisará tu caso.')
+    add(d,'a','Marcar 105').href='tel:105'
+    const f=add(d,'form'),description=field(f,'Describe lo ocurrido','textarea')
+    description.minLength=3;description.maxLength=1500
+    submit(f,'Solicitar ayuda',async()=>{
+     await rpc('safety_help',{description:description.value.trim()})
+     f.remove();add(d,'p','Solicitud recibida. Consulta su estado en Notificaciones.')
+    })
    })
    if(driver){
     const label=add(box,'label'),check=add(label,'input');check.type='checkbox';check.checked=!!data.recovery_phone
@@ -209,8 +223,11 @@ export function operations(rpc,api,url){
     }
     if(op==='cases'){
      add(card,'p',t.description)
+     if(!t.ride)add(card,'small','Solicitud general · '+t.author)
+     else{
      add(card,'small','Servicio '+t.ride+' · '+(t.unit_snapshot?.plate||'Sin placa histórica'))
      add(card,'p','Conductor '+t.driver+' · Pasajero '+t.passenger+' · Reportó '+(t.author===t.driver?'conductor':'pasajero'))
+     }
     }else{
      add(card,'p','Conductor '+t.driver+' · Placa actual al solicitar '+t.prior.plate)
      const prior=t.prior.vehicle

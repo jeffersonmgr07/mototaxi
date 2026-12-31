@@ -105,6 +105,9 @@ begin
    perform public.moto_market('gps',jsonb_build_object('ride',k,'lat',-12.23,'lon',-76.86,'accuracy',10));
    assert public.moto_follow(link)->'fix'->>'lat' is not null;
    perform public.mototaxi('arrive',k);
+   perform set_config('request.jwt.claim.sub',p::text,true);
+   assert not public.moto_market('details',v)?'yape';
+   perform set_config('request.jwt.claim.sub',drivers[right(v->>'plate',1)::int]::text,true);
    perform public.moto_market('depart',v);
    perform set_config('request.jwt.claim.sub',p::text,true);
    assert public.moto_market('details',v)->>'yape'='911111111';
@@ -132,6 +135,13 @@ begin
    assert jsonb_array_length(public.moto_market('notices'))>0;
    perform public.moto_market('report',jsonb_build_object('ride',k,'kind','incident','category','Otros','description','Prueba'));
    assert jsonb_array_length(public.moto_market('my_history'))>0;
+   reset role;
+   update moto.rides set updated_at=now()-interval '24 hours' where id=k;
+   set local role authenticated;
+   begin
+    perform public.moto_market('report',jsonb_build_object('ride',k,'kind','incident','category','Vencido','description','Prueba'));
+    raise exception 'accepted expired incident' using errcode='22000';
+   exception when raise_exception then assert sqlerrm='El plazo del reporte terminó'; end;
    if jsonb_array_length(public.moto_market('tracking'))>0 then assert public.mototaxi('view')->>'status'='accepted';end if;
   end loop;
   assert public.moto_market('tracking')='[]'::jsonb;

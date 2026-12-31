@@ -1,6 +1,6 @@
 begin;
 do $$
-declare u uuid; p uuid:=gen_random_uuid();tag text; k int:=0; v jsonb;
+declare u uuid; p uuid:=gen_random_uuid();tag text; k int:=0; v jsonb; doc text; path text; docs jsonb:='{}';
 begin
  insert into auth.users(id,email,email_confirmed_at) values(p,'check@example.invalid',now());
  insert into moto.contacts(id,given_name,surname,phone) values(p,'Test','User','+51910012340');
@@ -11,7 +11,21 @@ begin
   insert into moto.trial_access(email,plate) values(lower(tag)||'@example.invalid',tag);
   insert into moto.contacts(id,given_name,surname,phone) values(u,'Test','Driver','+5191001234'||k);
   perform set_config('request.jwt.claim.sub',u::text,true);
+  if k=1 then
+   foreach doc in array array['vehicle','permit','insurance'] loop
+    path:=u||'/'||doc||'/'||gen_random_uuid()||'.jpg';
+    insert into storage.objects values('moto-evidence',path);
+    docs:=docs||jsonb_build_object(doc,path);
+   end loop;
+  end if;
   set local role authenticated;
+  if k=1 then
+   perform public.moto_market('safety_help','{"description":"Caso simulado"}');
+   assert public.moto_market('notices')#>>'{0,state}'='Pendiente';
+   perform public.moto_market('change_submit',jsonb_build_object('reason','Renovación','plate','NEW987','vehicle','{"brand":"Bajaj","model":"Torito","color":"Rojo","year":"2024"}'::jsonb,'docs',docs));
+   assert public.moto_market('my_vehicle')->>'change'='En revisión';
+   assert public.moto_market('my_vehicle')->>'plate'='MDT001';
+  end if;
   perform public.moto_market('presence','{"lat":-12.2301,"lon":-76.8601,"age":1}');
   assert public.moto_market('my_vehicle')->>'state'='pilot';
   if k<3 and (clock_timestamp() at time zone 'America/Lima')::date between date '2026-12-31' and date '2027-01-01' then
