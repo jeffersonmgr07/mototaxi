@@ -187,7 +187,7 @@ public final class MainActivity extends Activity {
    }
   });
   WebSettings s=web.getSettings();
-  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.9.8 (app.motodriver.lat)");
+  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.9.9 (app.motodriver.lat)");
   s.setJavaScriptEnabled(true);
   s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false);
