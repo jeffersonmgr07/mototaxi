@@ -20,6 +20,7 @@ begin
   end if;
   set local role authenticated;
   begin perform public.moto_operations('{}');raise exception 'admin bypass';exception when insufficient_privilege then null;end;
+  begin perform public.moto_fleet_map();raise exception 'fleet bypass';exception when insufficient_privilege then null;end;
   if k=1 then
    assert public.moto_request_phone_review();
    assert not public.moto_request_phone_review();

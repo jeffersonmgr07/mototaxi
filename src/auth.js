@@ -5,12 +5,13 @@ const el=id=>document.getElementById(id)
 export const native=location.hostname==='appassets.androidplatform.net'
 export const options={passkeys:false,sms:false,google:true}
 export const callback=native?('pe.mototaxi.'+(window.Vault?.role()||'passenger')+'://auth/callback'):location.origin+'/piloto.html'
-const storage=native?{
+const consolePage=!native&&location.pathname.startsWith('/admin/')
+const storage=consolePage?sessionStorage:native?{
  getItem:k=>window.Vault.read(k),
  setItem:(k,v)=>{if(!window.Vault.save(k,v))throw Error('No se pudo proteger la sesión.')},
  removeItem:k=>window.Vault.erase(k)
 }:undefined
-export const auth=new AuthClient({url:url+'/auth/v1',headers:{apikey},storageKey:'moto-04',
+export const auth=new AuthClient({url:url+'/auth/v1',headers:{apikey},storageKey:consolePage?'md-console-v1':'moto-04',
  flowType:'pkce',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true,storage,
  experimental:{passkey:options.passkeys}})
 export function checked(r){
@@ -21,15 +22,17 @@ export function checked(r){
  return r.data
 }
 export const settings=fetch(url+'/auth/v1/settings',{headers:{apikey},cache:'no-store'}).then(r=>r.json()).catch(()=>({}))
-async function request(path,body){
+export {url}
+export async function request(path,body){
  const session=checked(await auth.getSession()).session
- if(!session)throw Error('Inicia sesión de nuevo.')
+ if(!session){if(consolePage)window.dispatchEvent(new Event('adminDenied'));throw Error('Inicia sesión de nuevo.')}
  const file=body instanceof File
- const r=await fetch(url+path,{method:'POST',headers:{apikey,Authorization:'Bearer '+session.access_token,'Content-Type':file?body.type:'application/json'},body:file?body:JSON.stringify(body),cache:'no-store'})
+ const r=await fetch(url+path,{method:'POST',headers:{apikey,Authorization:'Bearer '+session.access_token,'Content-Type':file?body.type:'application/json'},body:file?body:JSON.stringify(body),signal:consolePage?AbortSignal.timeout?.(12000):undefined,cache:'no-store'})
  const data=await r.json().catch(()=>null)
  if(!r.ok){
+  if(consolePage&&[401,403].includes(r.status))window.dispatchEvent(new Event('adminDenied'))
   if(r.status===401)throw Error('Sesión vencida. Vuelve a ingresar.')
-  if(data?.message==='Cuenta no disponible'){el('panel').hidden=true;el('review').hidden=true;throw Error('Cuenta suspendida o sin confirmar.')}
+  if(data?.message==='Cuenta no disponible'){if(consolePage)window.dispatchEvent(new Event('adminDenied'));else el('panel').hidden=true;throw Error('Cuenta suspendida o sin confirmar.')}
   if(data?.code==='23505')throw Error('Ya existe un registro verificado. Solicita revisión.')
   throw Error('Solicitud rechazada. Revisa tus permisos, datos y archivos.')
  }
@@ -163,23 +166,6 @@ export function bindProfile(run,refresh){
   el('profile').closest('dialog')?.close('saved')
   await refresh()
  })}
- el('filter').oninput=queue
- let pendingFactor
- el("enroll").onclick=()=>run(async()=>{
-  if(checked(await auth.mfa.listFactors()).totp.length)return "Ya hay un autenticador vinculado."
-  const factor=checked(await auth.mfa.enroll({factorType:"totp"}));pendingFactor=factor.id
-  el("qr").src=factor.totp.qr_code;el("qr").hidden=false;return "Escanea este QR privado y valida el código."
- })
- el('elevate').onclick=()=>run(async()=>{
-  if(!/^\d{6}$/.test(el('totp').value.trim()))return 'Ingresa los seis dígitos de tu autenticador.'
-  const factor=pendingFactor?{id:pendingFactor}:checked(await auth.mfa.listFactors()).totp[0]
-  if(!factor)return 'Configura primero el autenticador con el operador.'
-  checked(await auth.mfa.challengeAndVerify({factorId:factor.id,code:el('totp').value.trim()}));el('totp').value='';pendingFactor=null;el('qr').removeAttribute('src');el('qr').hidden=true;await refresh()
-  if(!el('review').hidden){
-   el('review').scrollIntoView({block:'start'})
-   return 'Panel de operaciones habilitado.'
-  }
- })
  el('evidence').onsubmit=e=>{
   e.preventDefault();const op=e.submitter.value
   run(async()=>{
@@ -237,8 +223,7 @@ export async function renderAccount(driver){
   const b=el('lock');b.hidden=false;b.textContent=window.Vault.locked()?'Desactivar bloqueo local':'Activar bloqueo local'
   b.onclick=()=>window.Vault.toggle()
  }
- el('review').hidden=!admin||native;el('mfa').hidden=!staff||admin||native
- if(admin&&!native){people=await review('list');queue()}
+
  return !!c&&tester
 }
 
@@ -247,4 +232,11 @@ function portrait(src){
  if(src)img.src=src
  else img.removeAttribute('src')
  img.hidden=el('removePhoto').hidden=!src
+}
+
+export async function loadPeople(run){
+ if(!consolePage)return
+ runner=run;restore=()=>loadPeople(run)
+ el('filter').oninput=queue
+ people=await review('list');queue()
 }

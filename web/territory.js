@@ -2,6 +2,7 @@ import {ask} from './city.js'
 export function territory(api,run){
  const $=id=>document.getElementById(id), root=$('zones')
  const rpc=(op,data={})=>api('/rest/v1/rpc/moto_territory',{op,data})
+ if(!root)return (a,b)=>rpc('quote',{x:a.lng,y:a.lat,lon:b.lng,lat:b.lat})
  let map,areas,points=[],preview,handles,config
  async function benchmarks(sample){
   const sector=$('district').value

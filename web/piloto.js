@@ -1,5 +1,5 @@
 import {profileMode as showProfile} from './ui.js'
-import {safety,vehicle,operations} from './care.js'
+import {safety,vehicle} from './care.js'
 import {workspace} from './driver.js'
 import {market,moto} from './market.js'
 import {fleet} from './fleet.js'
@@ -72,8 +72,8 @@ function reset(){
  exchange.reset()
  clearInterval(watch);social.reset();el('ratings').replaceChildren()
  el('profileRead').replaceChildren();el('payInfo').replaceChildren();el('avatar').removeAttribute('src');el('lessons').replaceChildren()
- token='';userId=''; trip=null;el('carePanel').replaceChildren();el('emergency').replaceChildren();el('vehicleCard').replaceChildren()
- el('login').hidden=el('try').hidden=false;step(false); el('account').hidden=el('panel').hidden=true;el('queue').replaceChildren();el('fields').replaceChildren()
+ token='';userId=''; trip=null;el('emergency').replaceChildren();el('vehicleCard').replaceChildren()
+ el('login').hidden=el('try').hidden=false;step(false); el('account').hidden=el('panel').hidden=true;el('fields').replaceChildren()
  for(const id of ['pin','route','name','msg','available','held']) el(id).textContent=''
  document.querySelectorAll('input').forEach(i=>i.value='')
 }
@@ -193,7 +193,6 @@ function account(view){
  el('onboard').hidden=!isDriver||!el('consent').checked||el('panel').dataset.enabled==='true'
  el('driver').open=isDriver
  if(view==='security'&&token){loadSafety();el('security').open=true}
- if(view==='review'&&!el('review').hidden)operations(rpc,api,url)
  if(view==='personal'&&token)profileMode()
  if(view==='personal'&&isDriver&&token)vehicle(rpc,api,()=>userId,moto).catch(()=>el('vehicleCard').textContent='Unidad no disponible. Vuelve a abrir tu perfil.')
  if(view==='personal'||view==='security')el(view).open=true
@@ -201,8 +200,8 @@ function account(view){
  if(document.body.classList.contains('driverHome')||view==='market'||view==='trip')return
  if(view==='academy')return el('academy').scrollIntoView()
  if(token){
-  const target=view==='review'?'review':view==='market'?'panel':view==='personal'?'personal':view==='driver'&&el('active').hidden&&el('panel').dataset.enabled==='true'?'checkOffers':view==='driver'&&!el('onboard').hidden?'onboard':view==='security'?'security':!el('active').hidden?'active':'name'
-  el(target).scrollIntoView({block:['personal','review','security'].includes(target)?'start':'center'})
+  const target=view==='market'?'panel':view==='personal'?'personal':view==='driver'&&el('active').hidden&&el('panel').dataset.enabled==='true'?'checkOffers':view==='driver'&&!el('onboard').hidden?'onboard':view==='security'?'security':!el('active').hidden?'active':'name'
+  el(target).scrollIntoView({block:['personal','security'].includes(target)?'start':'center'})
  }
 }
 try{
@@ -314,7 +313,6 @@ async function restoreAccount(){
  const tester=await renderAccount(driving)
  profileMode()
  loadSafety()
- if(!el('review').hidden)operations(rpc,api,url)
  if(tester){await update()
   if(fixed==='driver'&&el('panel').dataset.enabled==='true'){
    const login=await api('/rest/v1/rpc/moto_market',{op:'driver_login',data:{}})

@@ -1,6 +1,7 @@
 export function fleet(api,run){
  const $=id=>document.getElementById(id)
  const send=(op,data={})=>api('/rest/v1/rpc/moto_fleet',{op,data})
+ if(!$('fleet'))return send
  function fill(form,row){
   for(const [key,value] of Object.entries(row)){
    const input=form.elements.namedItem(key)

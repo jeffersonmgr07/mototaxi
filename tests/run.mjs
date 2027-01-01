@@ -55,6 +55,7 @@ try {
  await db.exec(readFileSync("supabase/postgis/20261231185500_checkout_pro.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20270101015000_neutral_markers.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20270101031000_operations.sql","utf8"))
+ await db.exec(readFileSync("supabase/postgis/20270101160000_fleet_map.sql","utf8"))
  await db.exec("set role anon;select public.moto_follow(gen_random_uuid());reset role;")
  await db.exec(readFileSync("tests/block2.sql" ,"utf8"))
  console.log((await db.exec(readFileSync('tests/journey.sql','utf8'))).flatMap(r=>r.rows))
@@ -64,6 +65,8 @@ try {
  assert public.mototaxi('view')->>'available'='1000';
  perform set_config('request.jwt.claim.sub',a,true);
  perform public.moto_fleet('unit','{"plate":"ABC123","model":"Torito","seats":3,"enabled":true,"approved_areas":[],"blocked_areas":[]}');
+ assert public.moto_fleet_map()#>>'{units,0,plate}'='ABC123';
+ assert not (public.moto_fleet_map()#>'{units,0}' ? 'lat');
  assert public.moto_operations('{}')->>'radius'='3';
  perform public.moto_operations('{"action":"map","radius":4,"refresh":15,"was_radius":3,"was_refresh":20}');
  assert public.moto_operations('{}')->>'refresh'='15';

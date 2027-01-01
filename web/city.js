@@ -443,9 +443,6 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
   add('save','Mis direcciones',addresses)
   notifications()
   add('shield','Seguridad',()=>account('security'))
-  if(uid&&!native&&(!$('review').hidden||!$('mfa').hidden)){
-   add('shield','Panel de operaciones',()=>account($('review').hidden?'security':'review'),$('review').hidden?'Validar segundo factor':'Zonas, tarifas y flota')
-  }
   if(!native)add('bike','Descargar para Android',()=>{
    const target=list('Descargar para Android')
    const release=document.createElement('a')

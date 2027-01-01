@@ -78,7 +78,7 @@ assert.equal(nearby([{properties:{street:'Avenida Manuel Valle'}}]).name,'Avenid
 assert.equal(nearby([]),undefined)
 for(const file of ['service','territory','piloto']){
  const code=readFileSync('web/'+file+'.js','utf8')
- for(const [,id] of code.matchAll(/(?:\$|el)\('([^']+)'\)/g))assert(ids.includes(id),id)
+ for(const [,id] of code.matchAll(/(?:\$|el)\('([^']+)'\)/g))assert(file==='territory'?readFileSync('web/admin/index.html','utf8').includes('id="'+id+'"'):ids.includes(id),id)
 }
 Element.prototype.setAttribute=function(k,v){this[k]=v}
 Element.prototype.getAttribute=function(k){return this[k]}
