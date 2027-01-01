@@ -352,7 +352,14 @@ with sync_playwright() as p:
  errors=[]
  t.on('pageerror',lambda e:errors.append(str(e)))
  t.route('https://**',lambda r:r.abort())
- t.route('**/session.js',lambda r:r.fulfill(content_type='text/javascript',body="""export const auth={initialize:async()=>({}),getSession:async()=>({session:{}}),onAuthStateChange:()=>{}},checked=r=>r,call=async()=>({staff:true,admin:true}),callback='',url='',loadPeople=()=>{},request=async path=>path.endsWith('console_access')?{staff:true,admin:true}:path.endsWith('map')?{at:new Date(),units:['available','started','disabled','offline','stale','accepted','arrived'].map((state,i)=>({plate:'TEST00'+i,state,model:'Torito',seats:3,...(i<2&&!window.stale?{lat:-12.23,lon:-76.86,age:1,remaining:50}:{})}))}:{at:new Date(),changes:[],online:1,fees:0,paid:0}"""))
+ t.route('**/session.js',lambda r:r.fulfill(content_type='text/javascript',body="""export const auth={initialize:async()=>({}),getSession:async()=>({session:{}}),onAuthStateChange:()=>{}},checked=r=>r,call=async()=>({staff:true,admin:true}),callback='',url='',loadPeople=()=>{},request=async (path,payload)=>path.endsWith('territory')?mockZones(payload):path.endsWith('console_access')?{staff:true,admin:true}:path.endsWith('map')?{at:new Date(),units:['available','started','disabled','offline','stale','accepted','arrived'].map((state,i)=>({plate:'TEST00'+i,state,model:'Torito',seats:3,...(i<2&&!window.stale?{lat:-12.23,lon:-76.86,age:1,remaining:50}:{})}))}:{at:new Date(),changes:[],online:1,fees:0,paid:0}
+ const areas=[{code:'Centro',kind:'urbana',active:false,extra:0,geometry:{type:'Polygon',coordinates:[[[-76.86,-12.23],[-76.859,-12.23],[-76.859,-12.231],[-76.86,-12.23]]]},attributes:{}}]
+ function mockZones({op,data}){
+  if(op==='area')areas.push(data)
+  if(op==='pair')window.route=data
+  return {areas,price:{base:300,included:2,rate1:100,rate2:150,rate3:90,max_km:15},pairs:window.route?[window.route]:[]}
+ }
+"""))
  t.goto('http://127.0.0.1:%d/admin/'%srv.server_port)
  t.locator('.unit').nth(1).wait_for()
  assert t.locator('.unit').count()==2
@@ -368,4 +375,27 @@ with sync_playwright() as p:
  assert t.locator('.unit').count()==0 and t.locator('#rows button').count()==7
  assert not errors,errors
  print('Admin fleet, overlap, search, operations and refresh OK (mock)')
+ t.locator('#geo').click()
+ t.locator('#sector').select_option(index=1)
+ t.locator('#prepare').click()
+ assert '4.80' in t.locator('#verdeRange').inner_text()
+ for x,y in [(130,130),(230,130),(240,250),(140,215)]:
+  t.locator('#editor').click(position={'x':x,'y':y})
+ t.locator('#undo').click()
+ assert '3 vértices' in t.locator('#measure').inner_text()
+ t.locator('#saveTitle').click()
+ t.locator('#saved button').last.wait_for()
+ assert 'Borrador' in t.locator('#saved button').last.inner_text()
+ t.locator('#routeTab').click()
+ t.locator('#pair [name=origin]').select_option('Centro')
+ t.locator('#pair [name=destination]').select_option(index=2)
+ assert '4.80' in t.locator('#simulation').inner_text(),t.locator('#simulation').inner_text()
+ t.locator('#pair [name=fixed]').fill('5')
+ assert '4.00' in t.locator('#simulation').inner_text()
+ t.locator('#pair [name=source]').fill('Simulación')
+ t.locator('#pair button').click()
+ t.locator('#pairs button').wait_for()
+ assert t.evaluate('window.route.fixed')==500
+ assert not errors,errors
+ print('Geo editor draft, route, discount and cents OK (mock)')
  b.close()

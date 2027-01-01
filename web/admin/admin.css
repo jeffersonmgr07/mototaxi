@@ -57,3 +57,20 @@ dialog{margin:auto;border:none;border-radius:15px}
 @media(max-width:1140px){#stats{grid-template-columns:repeat(4,1fr)}.split{height:calc(100dvh - 300px)}}
 @media(max-width:940px){#desk{display:block}nav{height:auto;position:static;flex-flow:row wrap;align-items:center;padding:10px}nav small{display:none}#work{padding:12px}nav button{padding:10px}#logout{margin:0 0 0 auto}}
 @media(max-width:660px){.split{display:flex;flex-direction:column-reverse;height:auto}.canvas{height:45vh}.list{max-height:360px}header{flex-wrap:wrap}#stats button{padding:5px;font-size:10px;overflow-wrap:anywhere}nav strong{width:100%}}
+.geoLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,32%);gap:18px;align-items:start}
+.geoSide,.geoMap{background:white;border:1px solid #dce6e0;border-radius:16px;padding:18px}
+.geoMap{position:sticky;top:12px}
+.geoBar,.geoTabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.geoBar select{flex:1;margin:0;min-width:155px}
+.geoTabs button{flex:1;white-space:nowrap;background:#eef4ef;color:#264437}
+.geoTabs button[aria-pressed=true]{background:#124637;color:white}
+#zones button{padding:10px 12px;font-size:14px}
+#zones #editor{height:clamp(340px,54vh,800px);border-radius:12px;margin-bottom:12px}
+.corner{background:white;border:3px solid #164737;border-radius:50%;box-shadow:0 1px 5px #172c25aa}
+#measure{font-weight:650;color:#365649}
+#saved button,#pairs button{margin:0 6px 8px 0}
+#simulation,#verdeRange,#verdeGuide small{display:block;padding:10px 0;font-weight:600}
+#simulation{padding:16px;background:#f0f7ee;border-radius:12px;margin-bottom:16px}
+#zones dialog,dialog.mdPrompt{max-width:min(440px,92vw)}
+dialog::backdrop{background:#0c251e88}
+@media(max-width:1050px){.geoLayout{grid-template-columns:1fr}.geoMap{position:static}}

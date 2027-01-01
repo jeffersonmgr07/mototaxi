@@ -55,63 +55,127 @@ export function territory(api,run){
  }
  $('sector').onchange=$('verdeFare').oninput=showRange
  showRange()
- $('focusArea').onclick=()=>run(async()=>{
-  const name=$('sector').value
-  const res=await fetch('https://photon.komoot.io/api/?bbox=-77.35,-12.65,-76.45,-11.6&limit=1&q='+encodeURIComponent(name+', Lima, Perú'))
-  const pt=(await res.json()).features[0]?.geometry.coordinates
-  if(!pt)return 'No se encontró el sector. Ubícalo manualmente.'
-  map.setView([pt[1],pt[0]],name==='Lima'?11:14)
-  return 'Verifica la zona antes de dibujar.'
- })
+ const centers=[[-12.22991,-76.85946,15],[-12.211,-76.87497,16],[-12.13,-76.87,13],[-12.05,-77.04,11]]
+ const qv='Quebrada Verde · Zona alta'
+ const field=(id,key)=>$(id).elements.namedItem(key)
+ const money=['extra','fixed','base','rate1','rate2','rate3']
+ const soles=n=>'S/ '+(n/100).toFixed(2)
+ let editing='',dirty=false
+ function focus(){
+  const [lat,lng,zoom]=centers[$('sector').selectedIndex]
+  map.setView([lat,lng],zoom,{animate:false});showRange()
+ }
+ $('sector').onchange=$('focusArea').onclick=focus
+ $('verdeFare').oninput=showRange
+ function pane(tab){
+  for(const [key,id] of Object.entries({shapeTab:'shapePane',routeTab:'routePane',ratesTab:'price'})){
+   $(key).setAttribute('aria-pressed',key===tab)
+   $(id).hidden=key!==tab
+   $(key).onclick=()=>pane(key)
+  }
+ }
+ pane('shapeTab')
+ const title=()=>$('saveTitle').textContent=$('enabled').checked?'Guardar y activar':editing?'Guardar zona inactiva':'Guardar borrador'
+ $('area').oninput=()=>{dirty=true;title()}
+ async function discard(){
+  return !dirty||await ask('Hay cambios sin guardar en el perímetro o los datos. ¿Quieres descartarlos?',{title:'Cambiar de zona',yes:'Descartar'})
+ }
+ async function reset(verde){
+  if(!await discard())return
+  editing='';$('area').reset();points=[];draw();title();pane('shapeTab')
+  if(verde){
+   focus();field('area','code').value=qv;field('area','kind').value='pendiente'
+   $('roadAccess').value='Difícil';field('area','priority').value=10
+  }
+  dirty=verde
+ }
+ $('prepare').onclick=()=>reset(true)
+ $('blank').onclick=()=>reset(false)
+ function simulate(){
+  const route=Object.fromEntries(new FormData($('pair'))),p=config?.price
+  const dest=config?.areas?.find(a=>a.code===route.destination)
+  const out=$('simulation'),k=+route.km
+  if(!p||!dest||!route.origin){out.textContent='Selecciona ambas zonas para simular.';return}
+  if(dest.kind==='cerrada'||config.areas.some(a=>a.code===route.origin&&a.kind==='cerrada')){out.textContent='Hay una zona cerrada en esta ruta.';return}
+  if(!route.fixed&&!route.km){out.textContent='Completa el precio fijo o los kilómetros.';return}
+  if(route.km&&(k<=0||k>p.max_km)){out.textContent='Distancia fuera del límite configurado.';return}
+  const raw=route.fixed?Math.round(+route.fixed*100):p.base+Math.max(0,Math.min(k,3)-p.included)*p.rate1+Math.max(0,Math.min(k,5)-3)*p.rate2+Math.max(0,k-5)*p.rate3
+  const total=50*Math.ceil((Math.max(p.base,raw)+dest.extra-1e-7)/50)
+  out.textContent='Simulación por unidad · '+soles(total)+' · Oferta mínima '+soles(Math.ceil(total*.08)*10)+' · Incluye '+soles(dest.extra)+' de recargo. La cobertura depende de los puntos del viaje.'
+ }
+ $('pair').oninput=simulate
+ field('pair','destination').onchange=()=>{
+  if(field('pair','destination').value===qv&&$('verdeFare').checkValidity()&&$('verdeFare').value)field('pair','fixed').value=$('verdeFare').value
+  simulate()
+ }
  const colors={urbana:'green',comercial:'blue',rural:'#bf9800',alejada:'orange',pendiente:'red',difícil:'purple',cerrada:'#333'}
  function fill(form,obj){
-  for(const [key,value] of Object.entries(obj))if(form.elements.namedItem(key))form.elements.namedItem(key).value=value??''
+  for(const [key,value] of Object.entries(obj))if(form.elements.namedItem(key))form.elements.namedItem(key).value=value!=null&&money.includes(key)?(value/100).toFixed(2):value??''
  }
  function draw(){
   handles.clearLayers()
+  const m=points.map(q=>map.project(q,18))
+  const pixels=m.reduce((a,q,i)=>{const b=m[(i+1)%m.length];return a+q.x*b.y-b.x*q.y},0)
+  const scale=40075016.69*Math.cos((points[0]?.lat||0)*Math.PI/180)/(256*2**18)
+  $('measure').textContent=points.length+' vértices · '+(m.length<3?'Mínimo 3':(Math.abs(pixels)*scale**2/20000).toFixed(2)+' ha aprox.')
   preview.setLatLngs(points)
   points.forEach((pt,i)=>{
    const m=L.marker(pt,{draggable:true,icon:L.divIcon({className:'corner',iconSize:[16,16]})}).addTo(handles)
-   m.on('dragend',()=>{points[i]=m.getLatLng();draw()})
+   m.on('dragend',()=>{dirty=true;points[i]=m.getLatLng();draw()})
   })
   $('polygon').value=points.length>=3?JSON.stringify(preview.toGeoJSON().geometry):''
  }
  function load(g){
   if(g.type==='Feature')g=g.geometry
-  if(g.type!=='Polygon'||g.coordinates.length!==1||g.coordinates[0].length<4)throw Error('Usa un Polygon simple en GeoJSON.')
+  if(g.type!=='Polygon'||g.coordinates.length!==1||g.coordinates[0].length<4||g.coordinates[0].length>2000||g.coordinates[0].some(([x,y])=>!Number.isFinite(x)||!Number.isFinite(y)||x< -77.35||x> -76.45||y< -12.65||y> -11.6)||String(g.coordinates[0][0])!==String(g.coordinates[0].at(-1)))throw Error('Usa un Polygon simple en GeoJSON.')
   points=g.coordinates[0].slice(0,-1).map(([x,y])=>L.latLng(y,x));draw();map.fitBounds(preview.getBounds())
  }
  function render(result){
   config=result;areas.clearLayers();fill($('price'),result.price)
-  $('pairs').replaceChildren()
+  $('pairs').replaceChildren();$('saved').replaceChildren()
+  for(const key of ['origin','destination']){
+   const el=field('pair',key),old=el.value
+   el.replaceChildren(new Option('Selecciona una zona',''))
+   for(const a of result.areas||[])el.add(new Option(a.code,a.code))
+   el.value=old
+  }
+  simulate()
   for(const a of result.areas||[]){
    const layer=L.geoJSON(a.geometry,{color:colors[a.kind],opacity:a.active?1:.4}).addTo(areas)
    const tag=document.createElement('span');tag.textContent=a.code
-   layer.bindTooltip(tag).on('click',()=>{
+   const btn=document.createElement('button')
+   btn.textContent=a.code+(a.active?' · Activa':' · Borrador');btn.className='alt';$('saved').append(btn)
+   btn.onclick=async()=>{
+    if(!await discard())return
+    pane('shapeTab');editing=a.code;dirty=false
     fill($('area'),a);$('enabled').checked=a.active;$('attrs').value=JSON.stringify(a.attributes);load(a.geometry)
     $('roadAccess').value=a.attributes.acceso||''
     $('returnDemand').value=a.attributes.retorno||''
     $('specialPermit').checked=String(a.attributes.requiere_permiso)==='true'
-   })
+    title()
+   }
+   layer.bindTooltip(tag).on('click',()=>btn.click())
   }
   for(const c of result.pairs||[]){
    const b=document.createElement('button');b.textContent=c.origin+' → '+c.destination
-   b.onclick=()=>fill($('pair'),c);$('pairs').append(b)
+   b.onclick=()=>{fill($('pair'),c);simulate()};$('pairs').append(b)
   }
  }
- root.ontoggle=()=>{
-  if(!root.open)return
+ root.addEventListener('openEditor',()=>{
   if(!map){
    map=L.map('editor').setView([-12.17,-76.86],11)
    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map)
    areas=L.layerGroup().addTo(map);preview=L.polygon([],{interactive:false,color:'#111'}).addTo(map);handles=L.layerGroup().addTo(map)
-   map.on('click',e=>{points.push(e.latlng);draw()})
+   map.doubleClickZoom.disable()
+   map.on('click',e=>{if(!$('shapePane').hidden){dirty=true;points.push(e.latlng);draw()}})
+   new ResizeObserver(()=>map.invalidateSize()).observe($('editor'))
+   focus();draw()
   }
-  map.invalidateSize();run(async()=>render(await rpc('list')))
- }
- $('undo').onclick=()=>{points.pop();draw()}
- $('blank').onclick=()=>{points=[];draw();$('area').reset()}
- $('import').onclick=()=>{try{load(JSON.parse($('polygon').value))}catch{ask('Revisa el polígono GeoJSON.')}}
+  map.invalidateSize();if(!config)run(async()=>render(await rpc('list')))
+ })
+ $('undo').onclick=()=>{dirty=true;points.pop();draw()}
+
+ $('import').onclick=()=>{try{load(JSON.parse($('polygon').value));dirty=true}catch{ask('Revisa el polígono GeoJSON.')}}
  $('export').onclick=()=>{
   if(!config)return
   const a=document.createElement('a')
@@ -122,17 +186,33 @@ export function territory(api,run){
   e.preventDefault()
   const data=Object.fromEntries(new FormData($(op)))
   run(async()=>{
+   if(!config)return 'Vuelve a abrir Zonas y tarifas para cargar los datos.'
+   for(const key of money)if(data[key])data[key]=Math.round(+data[key]*100)
    if(op==='area'){
+    data.code=data.code.trim()
+    if(points.length<3)return 'Marca como mínimo tres vértices.'
+    if(data.geometry!==JSON.stringify(preview.toGeoJSON().geometry))return 'Pulsa Ver polígono para comprobar la geometría antes de guardar.'
+    if(data.code.length<2)return 'Ingresa un nombre de zona de al menos dos caracteres.'
+    if(data.code!==editing&&config.areas?.some(a=>a.code===data.code))return 'Ese nombre ya existe. Selecciona la zona guardada para editarla.'
     data.active=$('enabled').checked
     try{data.geometry=JSON.parse(data.geometry);data.attributes=JSON.parse(data.attributes)}catch{return 'Revisa GeoJSON y atributos.'}
    }
    if(op==='area'){
     if(!data.attributes||Array.isArray(data.attributes)||typeof data.attributes!=='object')return 'Los atributos deben ser un objeto JSON.'
-    data.attributes.acceso=$('roadAccess').value||data.attributes.acceso||''
-    data.attributes.retorno=$('returnDemand').value||data.attributes.retorno||''
+    data.attributes.acceso=$('roadAccess').value
+    data.attributes.retorno=$('returnDemand').value
     data.attributes.requiere_permiso=$('specialPermit').checked
    }
-   render(await rpc(op,data));return 'Configuración guardada.'
+   if(op==='pair'&&!data.fixed&&!data.km)return 'Ingresa los kilómetros o una tarifa fija.'
+   const active=code=>config.areas?.some(a=>a.active&&a.code===code)
+   const changesLive=op==='price'||(op==='area'?(data.active||active(data.code)):active(data.origin)&&active(data.destination))
+   if(changesLive&&!await ask('Esto puede cambiar precios y restringir solicitudes fuera de las zonas y rutas habilitadas. Verifica cobertura, recorridos y vehículos antes de continuar.',{title:'Aplicar cambios en operación',yes:'Aplicar cambios'}))return
+   const button=e.submitter
+   if(button?.disabled)return
+   if(button)button.disabled=true
+   try{render(await rpc(op,data))}finally{if(button)button.disabled=false}
+   if(op==='area'){editing=data.code;dirty=false;title()}
+   return op==='area'&&!data.active?'Zona guardada como borrador.':'Configuración guardada.'
   })
  }
  return (a,b)=>rpc('quote',{x:a.lng,y:a.lat,lon:b.lng,lat:b.lat})
