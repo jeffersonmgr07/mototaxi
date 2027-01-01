@@ -86,5 +86,6 @@ try {
  console.log((await db.exec(readFileSync("tests/group-live.sql","utf8"))).flatMap(r=>r.rows))
  await db.exec("create function moto.territory(op text,data jsonb) returns jsonb language plpgsql as $$begin if not moto.confirmed() then raise insufficient_privilege; end if;return data;end$$;")
  await db.exec(readFileSync("supabase/postgis/20270101173000_console_session.sql","utf8"))
+ await db.exec(readFileSync("supabase/postgis/20270101190000_people.sql","utf8"))
  await db.exec(readFileSync("tests/console.sql","utf8"))
 } catch(e){console.error(e.message,e.where,e.position);process.exitCode=1} finally {await db.close()}

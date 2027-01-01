@@ -16,7 +16,7 @@
 </main>
 <div id="desk" hidden>
 <nav><strong><img src="../icon-192.png" width="38" alt="">MotoDriver</strong><small>ADMINISTRACIÓN</small>
-<button id="live" aria-pressed="true">Mapa en vivo</button><button id="geo">Zonas y tarifas</button><button id="ops">Operaciones</button>
+<button id="live" aria-pressed="true">Mapa en vivo</button><button id="geo">Zonas y tarifas</button><button id="directory">Personas</button><button id="ops">Operaciones</button>
 <button id="logout">Cerrar sesión</button></nav>
 <main id="work"><header><h1 id="heading">Mapa de flota</h1><span id="stamp">Sincronizando…</span></header>
 <section id="monitor">
@@ -68,6 +68,20 @@
 <label>Por km adicional<input name="rate3" required type="number" step=".01" min="0" max="30"></label>
 <label>Distancia máxima en km<input name="max_km" min="1" step=".1" required type="number" max="20"></label><button>Guardar tarifas</button></form>
 </section></div></section>
+<section id="people" hidden>
+<div id="peopleCounts"></div>
+<section class="directoryBox">
+<div class="directoryTools"><input type="search" id="lookup" maxlength="100" placeholder="Nombre, celular, correo o placa" aria-label="Buscar personas">
+<select id="which" aria-label="Tipo de cuenta"><option value="all">Todas las personas</option><option value="drivers">Conductores y postulantes</option><option value="passengers">Pasajeros</option></select>
+<select id="condition" aria-label="Estado"><option value="all">Todos los estados</option><option value="pending">Expedientes por revisar</option><option value="corrections">Con observaciones</option><option value="approved">Expedientes aprobados</option><option value="expiring">Vencidos o por vencer en 30 días</option><option value="review">Celular en revisión</option><option value="unverified">Celular sin verificar</option><option value="active">Cuentas activas</option><option value="restricted">Suspendidas o bloqueadas</option><option value="incomplete">Perfil incompleto</option></select>
+<button id="refreshPeople">Actualizar</button></div>
+<p id="directoryStatus" role="status"></p>
+<div class="roster"><table><thead><tr><th>Nombre y contacto</th><th>Perfil</th><th>Cuenta</th><th>Celular</th><th>Expediente</th><th>Placa</th><th></th></tr></thead><tbody id="persons"></tbody></table></div>
+<footer><button class="alt" id="previousPage">Anterior</button><button class="alt" id="nextPage">Siguiente</button></footer>
+</section>
+<dialog id="record" aria-label="Ficha de cuenta"><header><h2 id="personName"></h2><button class="alt" id="dismiss" aria-label="Cerrar ficha">×</button></header>
+<div id="recordBody"></div><p id="personStatus" role="status"></p></dialog>
+</section>
 <section id="review" hidden><div id="carePanel"></div><details id="bench"><summary>Calibración de rutas</summary>
 <p>Las referencias y observaciones no habilitan zonas ni se contabilizan como viajes. Registra los sentidos por separado.</p>
 <form id="sample">
@@ -109,5 +123,5 @@
 <label><input name="enabled" type="checkbox"> Vehículo habilitado</label>
 <button>Guardar verificación</button></form>
 </details>
-<details id="people"><summary>Cuentas y expedientes</summary><input id="filter" placeholder="Buscar por nombre, celular o estado"><div id="queue"></div></details></section>
+</section>
 </main></div><output hidden role="alert" id="msg"></output></body></html>

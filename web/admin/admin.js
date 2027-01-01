@@ -1,4 +1,5 @@
-import {auth,checked,url,request,loadPeople,callback} from '../session.js'
+import {directory} from './people.js'
+import {auth,checked,url,request,callback} from '../session.js'
 import {operations} from '../care.js'
 import {territory} from '../territory.js'
 import {fleet} from '../fleet.js'
@@ -66,7 +67,7 @@ async function access(){
  }
  $('gate').hidden=true;$('desk').hidden=false
  fleet(request,run);territory(request,run)
- $('people').ontoggle=()=>{if($('people').open)run(()=>loadPeople(run))}
+ directory(request,url)
  monitor()
 }
 run(async()=>{
@@ -162,16 +163,17 @@ function monitor(){
  document.addEventListener('visibilitychange',()=>{if(!closing){if(document.hidden){units=[];received=0}draw();if(!document.hidden)poll()}})
  setInterval(poll,5000)
  setInterval(()=>{if(!closing&&!document.hidden&&expired!==units.filter(fresh).map(u=>u.plate).join(','))draw()},1000)
- $('ops').onclick=$('geo').onclick=$('live').onclick=e=>{
+ $('directory').onclick=$('ops').onclick=$('geo').onclick=$('live').onclick=e=>{
   const tab=e.currentTarget.id
-  const titles={live:'Mapa de flota',geo:'Zonas y tarifas',ops:'Operaciones'}
+  const titles={live:'Mapa de flota',geo:'Zonas y tarifas',directory:'Conductores y pasajeros',ops:'Operaciones'}
   $('heading').textContent=titles[tab]
-  for(const [key,id] of Object.entries({live:'monitor',geo:'zones',ops:'review'})){
+  for(const [key,id] of Object.entries({live:'monitor',geo:'zones',directory:'people',ops:'review'})){
    $(key).setAttribute('aria-pressed',key===tab)
    $(id).hidden=key!==tab
   }
   $('stamp').hidden=tab!=='live'
   if(tab==='live'){map.invalidateSize();draw();poll()}
+  $('people').dispatchEvent(new Event(tab==='directory'?'showDirectory':'hideDirectory'))
   if(tab==='geo')$('zones').dispatchEvent(new Event('openEditor'))
   if(tab==='ops')operations((op,data={})=>request('/rest/v1/rpc/moto_market',{op,data}),request,url)
  }

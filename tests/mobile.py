@@ -352,7 +352,13 @@ with sync_playwright() as p:
  errors=[]
  t.on('pageerror',lambda e:errors.append(str(e)))
  t.route('https://**',lambda r:r.abort())
- t.route('**/session.js',lambda r:r.fulfill(content_type='text/javascript',body="""export const auth={initialize:async()=>({}),getSession:async()=>({session:{}}),onAuthStateChange:()=>{}},checked=r=>r,call=async()=>({staff:true,admin:true}),callback='',url='',loadPeople=()=>{},request=async (path,payload)=>path.endsWith('territory')?mockZones(payload):path.endsWith('console_access')?{staff:true,admin:true}:path.endsWith('map')?{at:new Date(),units:['available','started','disabled','offline','stale','accepted','arrived'].map((state,i)=>({plate:'TEST00'+i,state,model:'Torito',seats:3,...(i<2&&!window.stale?{lat:-12.23,lon:-76.86,age:1,remaining:50}:{})}))}:{at:new Date(),changes:[],online:1,fees:0,paid:0}
+ t.route('**/session.js',lambda r:r.fulfill(content_type='text/javascript',body="""export const auth={initialize:async()=>({}),getSession:async()=>({session:{}}),onAuthStateChange:()=>{}},checked=r=>r,call=async()=>({staff:true,admin:true}),callback='',url='',loadPeople=()=>{},request=async (path,payload)=>path.endsWith('moto_people')?mockPeople(payload.data):path.endsWith('territory')?mockZones(payload):path.endsWith('console_access')?{staff:true,admin:true}:path.endsWith('map')?{at:new Date(),units:['available','started','disabled','offline','stale','accepted','arrived'].map((state,i)=>({plate:'TEST00'+i,state,model:'Torito',seats:3,...(i<2&&!window.stale?{lat:-12.23,lon:-76.86,age:1,remaining:50}:{})}))}:{at:new Date(),changes:[],online:1,fees:0,paid:0}
+ const person={name:'Demo Uno',id:'demo',state:'active',driver:'approved',plate:'XYZ123',metrics:{driven:3,live:0,taken:2,cancelled:0},verification:'verified',pilot:true,version:[1]}
+ function mockPeople(d){
+  if(d.action){if(d.action!=='suspended'||d.note!=='Prueba local'||d.version[0]!==1)throw Error();person.state=d.action;return {result:d.action}}
+  if(d.id)return person
+  return {counts:{all:1,drivers:1,passengers:1,pending:0,review:0},total:1,rows:[person]}
+ }
  const areas=[{code:'Centro',kind:'urbana',active:false,extra:0,geometry:{type:'Polygon',coordinates:[[[-76.86,-12.23],[-76.859,-12.23],[-76.859,-12.231],[-76.86,-12.23]]]},attributes:{}}]
  function mockZones({op,data}){
   if(op==='area')areas.push(data)
@@ -398,4 +404,17 @@ with sync_playwright() as p:
  assert t.evaluate('window.route.fixed')==500
  assert not errors,errors
  print('Geo editor draft, route, discount and cents OK (mock)')
+ t.locator('#directory').click()
+ t.locator('#which').select_option('drivers')
+ t.locator('#lookup').fill('XYZ123')
+ t.locator('#persons button').first.click()
+ t.get_by_role('button',name='Suspender cuenta').click()
+ t.locator('.decision textarea').fill('Prueba local')
+ t.locator('.decision button[type=submit]').click()
+ t.get_by_role('button',name='Reactivar cuenta').wait_for()
+ assert 'Decisión registrada' in t.locator('#personStatus').inner_text()
+ t.locator('#dismiss').click()
+ t.locator('#live').click()
+ assert not errors,errors
+ print('People search, detail and suspension OK (mock)')
  b.close()

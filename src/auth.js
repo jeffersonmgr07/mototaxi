@@ -39,7 +39,6 @@ export async function request(path,body){
  return data
 }
 export const call=(op='view',data={})=>request('/rest/v1/rpc/moto_account',{op,data})
-const review=(op,target,note,expires)=>request('/rest/v1/rpc/moto_review',{op,target,note,expires})
 const pass=async()=>options.passkeys&&!native&&window.isSecureContext&&!!window.PublicKeyCredential&&(await settings).passkeys_enabled
 export function doLogin(run,refresh){
  el('google').onclick=()=>run(async()=>{
@@ -100,7 +99,7 @@ export function doLogin(run,refresh){
 }
 const labels={birth:'Fecha de nacimiento',expiry:'Vencimiento del documento',year:'Año de fabricación',plate:'Placa',document:'DNI o CE',license:'Licencia',brand:'Marca',model:'Modelo',color:'Color'}
 const files={reverse:'Reverso de identificación',identity:'Frente de identificación',license:'Licencia',portrait:'Foto personal',vehicle:'Foto del vehículo',insurance:'SOAT o CAT',permit:'Permiso de circulación'}
-let runner,restore,uid,dossier,people=[]
+let runner,restore,uid,dossier
 function field(parent,label,id,type='text',value=''){
  const l=document.createElement('label'),i=document.createElement('input')
  l.textContent=label;i.type=type;i.id=id;i.required=true
@@ -110,35 +109,6 @@ function field(parent,label,id,type='text',value=''){
 }
 function button(parent,label,task){
  const b=document.createElement('button');b.textContent=label;b.type='button';b.className='alt';b.onclick=()=>runner(task);parent.append(b)
-}
-function line(parent,text){const p=document.createElement('p');p.textContent=text;parent.append(p)}
-function queue(){
- const list=el('queue');list.replaceChildren()
- for(const {person:p,file:f,pilot} of people){
-  const label=[p.given_name,p.surname,p.phone,p.state,p.verification==='review'?'Celular en revisión':p.verification,f?.state].join(' ')
-  if(!label.toLowerCase().includes(el('filter').value.toLowerCase()))continue
-  const box=document.createElement('details'),summary=document.createElement('summary')
-  summary.textContent=label;box.append(summary);list.append(box)
-  if(f){
-   line(box,[f.plate,...Object.keys(labels).slice(1).map(k=>f.vehicle[k])].join(' · '))
-   if(f.state==='pending_review')for(const [key,title] of Object.entries(files))if(f.docs[key])button(box,title,async()=>{
-    const path=f.docs[key]
-    if(!path?.startsWith(p.id+'/'+(key==='reverse'?'identity':key)+'/'))throw Error('Ruta inválida')
-    const result=await request('/storage/v1/object/sign/moto-evidence/'+path,{expiresIn:60})
-    const a=document.createElement('a');a.href=url+'/storage/v1'+result.signedURL;a.rel='noreferrer noopener';a.target='_blank';a.textContent='Abrir durante 60 segundos';box.append(a)
-   })
-  }
-  for(const [op,name] of Object.entries({verified:'Verifiqué el teléfono',rejected_phone:'Rechazar celular',...(!pilot?{invite:'Invitar al piloto'}:{}),...(f?.state==='pending_review'?{approved:'Aprobar conductor',rejected:'Rechazar expediente',corrections_required:'Solicitar corrección'}:{}),...(p.state==='active'?{suspended:'Suspender'}:{active:'Reactivar'})})){
-   button(box,name,async()=>{
-    const note=prompt(name+' · Motivo de 5 a 250 caracteres (sin datos sensibles)')
-    if(!note)return
-    const expires=op==='approved'?prompt('Vencimiento más próximo AAAA-MM-DD'):null
-    if(op==='approved'&&!expires)return
-    await review(op,p.id,note,expires);await restore()
-   })
-  }
-  button(box,'Historial',async()=>{for(const r of await review('history',p.id))line(box,[r.ts,r.action,r.reason].join(' · '))})
- }
 }
 export function bindProfile(run,refresh){
  runner=run;restore=refresh
@@ -232,11 +202,4 @@ function portrait(src){
  if(src)img.src=src
  else img.removeAttribute('src')
  img.hidden=el('removePhoto').hidden=!src
-}
-
-export async function loadPeople(run){
- if(!consolePage)return
- runner=run;restore=()=>loadPeople(run)
- el('filter').oninput=queue
- people=await review('list');queue()
 }

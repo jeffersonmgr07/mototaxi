@@ -1,15 +1,17 @@
 begin;
 do $$
-declare u uuid:=gen_random_uuid(); mobile uuid:=gen_random_uuid(); desktop uuid:=gen_random_uuid();
+declare u uuid:=gen_random_uuid(); mobile uuid:=gen_random_uuid(); desktop uuid:=gen_random_uuid(); person uuid:=gen_random_uuid(); card jsonb;
 begin
  insert into auth.users(id,email,email_confirmed_at) values(u,'console@example.invalid',now());
  insert into auth.sessions values(mobile,u,now()),(desktop,u,now());
  insert into moto.app_session values(u,mobile,now());
  perform set_config('request.jwt.claim.sub',u::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('session_id',desktop,'aal','aal1')::text,true);
+ begin perform public.moto_people('{}');raise exception 'Non-admin';exception when insufficient_privilege then null;end;
  assert public.moto_console_access()->>'staff'='false';
  update public.profiles set role='admin' where user_id=u;
  assert public.moto_console_access()='{"staff":true,"admin":false}'::jsonb;
+ begin perform public.moto_people('{}');raise exception 'Missing MFA';exception when insufficient_privilege then null;end;
  begin perform public.moto_fleet_map();raise exception 'missing MFA';exception when insufficient_privilege then null;end;
  perform set_config('request.jwt.claims',jsonb_build_object('session_id',desktop,'aal','aal2')::text,true);
  assert public.moto_console_access()->>'admin'='true';
@@ -19,6 +21,23 @@ begin
  perform public.moto_market('stats');
  perform public.moto_market('cases');
  assert (select sid=mobile from moto.app_session where owner_id=u);
+ insert into auth.users(id,email,email_confirmed_at) values(person,'directory@example.invalid',now());
+ insert into moto.contacts(id,given_name,surname,phone) values(person,'Persona','Demo','+51900000999');
+ assert public.moto_people('{"category":"passengers","q":"directory@"}')->>'total'='1';
+ assert public.moto_people(jsonb_build_object('id',u))->>'protected'='true';
+ assert not has_function_privilege('authenticated','public.moto_review(text,uuid,text,date)','execute');
+ assert not has_function_privilege('anon','public.moto_people(jsonb)','execute');
+ card:=public.moto_people(jsonb_build_object('id',person));
+ assert card->>'state'='active';
+ begin perform public.moto_people(jsonb_build_object('id',u,'action','suspended','version',public.moto_people(jsonb_build_object('id',u))->'version','note','Self test'));raise exception 'Unexpected self action';exception when raise_exception then if sqlerrm<>'Protected' then raise;end if;end;
+ assert public.moto_people(jsonb_build_object('id',person,'action','suspended','version',card->'version','note','Suspend test'))->>'result'='suspended';
+ assert public.moto_people(jsonb_build_object('id',person,'action','active','version',card->'version','note','Restore test'))->>'error'='changed';
+ card:=public.moto_people(jsonb_build_object('id',person));
+ assert card#>>'{history,0,action}'='suspended';
+ assert public.moto_people(jsonb_build_object('id',person,'action','active','version',card->'version','note','Restore test'))->>'result'='active';
+ set local role authenticated;
+ assert public.moto_people('{"q":"directory@"}')->>'total'='1';
+ reset role;
  delete from auth.sessions where id=desktop;
  assert not moto.reviewer();
 end$$;
