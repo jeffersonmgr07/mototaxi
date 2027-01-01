@@ -1,4 +1,4 @@
-import {auth,call,checked,url,request,loadPeople,callback} from '../session.js'
+import {auth,checked,url,request,loadPeople,callback} from '../session.js'
 import {operations} from '../care.js'
 import {territory} from '../territory.js'
 import {fleet} from '../fleet.js'
@@ -12,7 +12,7 @@ function clear(){
  for(const k of Object.keys(sessionStorage))if(k.startsWith('md-console-'))sessionStorage.removeItem(k)
  location.replace('/admin/')
 }
-window.addEventListener('adminDenied',clear)
+window.addEventListener('adminDenied',()=>{if(!closing){sessionStorage.setItem('console-denied','1');clear()}})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'&&!closing)clear()})
 $('exit').onclick=$('logout').onclick=async()=>{
@@ -56,7 +56,7 @@ $('verify').onsubmit=e=>{
  })
 }
 async function access(){
- const {staff,admin}=await call()
+ const {staff,admin}=await request('/rest/v1/rpc/moto_console_access',{})
  if(!staff){$('hint').textContent='Esta cuenta no tiene acceso a administración.';return}
  if(!admin){
   const factor=checked(await auth.mfa.listFactors()).totp[0]
@@ -74,7 +74,8 @@ run(async()=>{
   checked(await auth.initialize())
   sessionStorage.removeItem('md-console-return')
   if(!checked(await auth.getSession()).session){
-   $('hint').textContent='Acceso exclusivo para administradores de MotoDriver.'
+   $('hint').textContent=sessionStorage.getItem('console-denied')?'Acceso interrumpido. Comprueba que usas la cuenta administradora.':'Acceso exclusivo para administradores de MotoDriver.'
+   sessionStorage.removeItem('console-denied')
    $('google').hidden=false;return
   }
   $('exit').hidden=false

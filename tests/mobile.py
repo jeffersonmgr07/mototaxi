@@ -352,7 +352,7 @@ with sync_playwright() as p:
  errors=[]
  t.on('pageerror',lambda e:errors.append(str(e)))
  t.route('https://**',lambda r:r.abort())
- t.route('**/session.js',lambda r:r.fulfill(content_type='text/javascript',body="""export const auth={initialize:async()=>({}),getSession:async()=>({session:{}}),onAuthStateChange:()=>{}},checked=r=>r,call=async()=>({staff:true,admin:true}),callback='',url='',loadPeople=()=>{},request=async path=>path.endsWith('map')?{at:new Date(),units:['available','started','disabled','offline','stale','accepted','arrived'].map((state,i)=>({plate:'TEST00'+i,state,model:'Torito',seats:3,...(i<2&&!window.stale?{lat:-12.23,lon:-76.86,age:1,remaining:50}:{})}))}:{at:new Date(),changes:[],online:1,fees:0,paid:0}"""))
+ t.route('**/session.js',lambda r:r.fulfill(content_type='text/javascript',body="""export const auth={initialize:async()=>({}),getSession:async()=>({session:{}}),onAuthStateChange:()=>{}},checked=r=>r,call=async()=>({staff:true,admin:true}),callback='',url='',loadPeople=()=>{},request=async path=>path.endsWith('console_access')?{staff:true,admin:true}:path.endsWith('map')?{at:new Date(),units:['available','started','disabled','offline','stale','accepted','arrived'].map((state,i)=>({plate:'TEST00'+i,state,model:'Torito',seats:3,...(i<2&&!window.stale?{lat:-12.23,lon:-76.86,age:1,remaining:50}:{})}))}:{at:new Date(),changes:[],online:1,fees:0,paid:0}"""))
  t.goto('http://127.0.0.1:%d/admin/'%srv.server_port)
  t.locator('.unit').nth(1).wait_for()
  assert t.locator('.unit').count()==2
