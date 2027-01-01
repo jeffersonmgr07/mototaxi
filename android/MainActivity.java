@@ -83,6 +83,10 @@ public final class MainActivity extends Activity {
     }
    });
   }
+  @JavascriptInterface public String dispatchFix(){
+   if(!"driver".equals(role())||checkSelfPermission("android.permission.ACCESS_FINE_LOCATION")!=0)return "";
+   return DispatchAlerts.recentLocation();
+  }
   @JavascriptInterface public boolean listening(){return DispatchAlerts.running;}
   @JavascriptInterface public void shareTrip(String text){
    if(text!=null&&text.length()<1000)runOnUiThread(()->startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Compartir mi viaje")));
@@ -187,7 +191,7 @@ public final class MainActivity extends Activity {
    }
   });
   WebSettings s=web.getSettings();
-  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.10.2 (app.motodriver.lat)");
+  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.10.3 (app.motodriver.lat)");
   s.setJavaScriptEnabled(true);
   s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false);

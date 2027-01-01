@@ -142,8 +142,8 @@ export function city({rpc,icon,account,request,history,native,quote,plan}){
     const pos=L.latLng(v.lat,v.lon)
     const taken=new Set(plotted.filter(x=>x.marker.getLatLng().distanceTo(pos)<90).map(x=>x.color))
     if(taken.has(v.color)){
-     const warm=['amarillo','rosado','morado'],cool=['rojo','azul','verde']
-     v.color=(warm.includes(v.color)?warm:cool).find(c=>!taken.has(c))||v.color
+     const warm=['amarillo','rosado','morado'],cool=['rojo','azul','verde'],neutral=['negro','blanco']
+     v.color=(warm.includes(v.color)?warm:cool.includes(v.color)?cool:neutral).find(c=>!taken.has(c))||v.color
     }
     const closest=previous.filter(x=>x.color===v.color&&x.marker.getLatLng().distanceTo(pos)<400).sort((a,b)=>a.marker.getLatLng().distanceTo(pos)-b.marker.getLatLng().distanceTo(pos))[0]
     const m=closest?.marker||L.marker(pos,{interactive:false,keyboard:false,zIndexOffset:-200,icon:L.divIcon({className:'nearMoto',iconSize:[51,51],html:icon(v.color)})}).addTo(cars)

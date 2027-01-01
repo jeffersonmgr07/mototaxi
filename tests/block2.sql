@@ -39,7 +39,7 @@ begin
   perform set_config('request.jwt.claim.sub',p::text,true);
   v:=public.moto_market('nearby','{"lat":-12.23,"lon":-76.86}');
   assert jsonb_array_length(v->'vehicles')=k;
-  assert v#>>'{vehicles,0,color}' in ('rojo','azul','verde','amarillo','rosado','morado');
+  assert v#>>'{vehicles,0,color}' in ('negro','blanco');
   reset role;
  end loop;
 end$$;

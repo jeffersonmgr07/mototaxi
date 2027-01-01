@@ -104,7 +104,7 @@ window.driverDemo=()=>{m.reset();document.body.classList.remove('inRide');docume
    for width in (320,360,390,430):
     t.set_viewport_size({'width':width,'height':800})
     assert t.locator('#board .bidCard').evaluate('e=>e.scrollWidth<=e.clientWidth')
-    assert t.locator('#board [data-bid]').evaluate("e=>getComputedStyle(e).backgroundImage==='none'&&e.clientWidth===e.previousElementSibling.clientWidth")
+    assert t.locator('#board [data-bid]').evaluate("e=>getComputedStyle(e).backgroundImage==='none'&&parseFloat(getComputedStyle(e,'::after').height)>=e.clientHeight-1&&e.clientWidth===e.previousElementSibling.clientWidth")
    t.locator('#board .bidCard').screenshot(path='/tmp/second.png')
    t.evaluate('pendingDemo(false)')
    t.locator('#board').wait_for(state='hidden')
@@ -204,8 +204,9 @@ window.fetch=async(url,opts)=>{
   return Response.json({paid:false})
  }
  const op=JSON.parse(opts.body||'{}').op
- if(op==='pending'&&window.Vault.role()==='passenger'&&!window.rated)return Response.json([{id:'sample',destination:'Plaza de Armas',passenger:true}])
- if(op==='rate')window.rated=true
+ if(op==='pending'&&window.Vault.role()==='passenger')return Response.json(['sample','second'].filter(id=>!window.rated?.includes(id)).map(id=>({id,destination:'Plaza de Armas',passenger:true})))
+ if(op==='rate')(window.rated??=[]).push(JSON.parse(opts.body).data.ride)
+ if(op==='requests')window.requestPosition=JSON.parse(opts.body).data.lat
  const result=op==='state'?{application:'approved',available:1000,held:0,promo:1000}:['tracking','pending','requests','bonuses'].includes(op)?[]:{}
  return new Response(JSON.stringify(result))
 }
@@ -223,8 +224,12 @@ window.fetch=async(url,opts)=>{
      t.locator('.reviewSheet .stars button').last.click()
      t.get_by_text('Excelente',exact=True).wait_for()
      t.locator('.reviewSheet .primary').click()
+     t.get_by_text('Valoración 2 de 2',exact=True).wait_for()
+     t.locator('.reviewSheet .stars button').first.click()
+     t.locator('.reviewSheet .primary').click()
      t.locator('#home').wait_for()
-     assert t.evaluate('window.rated') and not t.locator('.reviewSheet').is_visible()
+     t.wait_for_function("window.rated?.length===2")
+     assert t.evaluate('window.rated')==['sample','second'] and not t.locator('.reviewSheet').is_visible()
     t.locator('#menu').click()
     items=t.locator('#drawerBody').inner_text()
     assert 'Modo conductor' not in items
@@ -258,11 +263,21 @@ window.fetch=async(url,opts)=>{
     assert t.locator('#home').is_visible()==(role=='passenger')
     if role=='driver':
      assert t.locator('#checkOffers svg').get_attribute('stroke')=='#a7ef67'
+     t.evaluate('''() => {
+       navigator.geolocation.watchPosition=cb=>{window.gpsUpdate=lat=>cb({timestamp:Date.now(),coords:{latitude:lat,longitude:-76.86,accuracy:8}});return 77}
+       navigator.geolocation.clearWatch=id=>window.cleared=id
+       navigator.geolocation.getCurrentPosition=()=>{}
+     }''')
      t.locator('#checkOffers').click()
+     t.get_by_text('Sin ubicación · Esperando GPS',exact=True).wait_for()
+     t.evaluate('window.gpsUpdate(-12.23)')
      assert t.locator('#checkOffers svg').get_attribute('stroke')=='#ff766e'
      t.get_by_text('Esperando nuevas solicitudes…').wait_for()
+     t.evaluate('window.gpsUpdate(-12.24)')
+     t.wait_for_function('window.requestPosition===-12.24')
      t.locator('#checkOffers').click()
      t.get_by_text('No se aceptan servicios').wait_for()
+     assert t.evaluate('window.cleared===77')
      t.locator('#topUp').click()
      t.get_by_label('Monto en soles',exact=True).wait_for()
      t.evaluate("window.Vault.checkout=url=>window.fakeLink=url;Date.now=()=>Date.parse('2026-12-31T18:00:00Z')")
@@ -281,6 +296,11 @@ window.fetch=async(url,opts)=>{
      assert not t.locator('#driverSheet').get_by_text('Pagar',exact=True).is_visible()
      t.get_by_text('Verificar recarga',exact=True).click()
      t.get_by_text('Recarga acreditada.',exact=True).wait_for()
+     assert t.locator('.paidSuccess svg').is_visible()
+     assert not t.get_by_text('Verificar recarga',exact=True).is_visible()
+     t.locator('#driverSheet').get_by_text('Continuar',exact=True).click()
+     t.locator('#driverSheet').wait_for(state='hidden')
+     t.locator('#available').wait_for()
    assert not errors,errors
    print('OK',role,signed)
    t.close()

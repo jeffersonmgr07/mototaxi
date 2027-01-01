@@ -464,8 +464,8 @@ select{appearance:none;cursor:pointer}
 #panel #board .bidCard .clockline>b{grid-column:1/-1;text-align:left;color:#4b6054}
 #panel #board .pairBtns{grid-template-columns:repeat(2,minmax(0,1fr))}
 #panel #board .pairBtns button{width:100%;min-width:0;height:48px;padding:6px 4px;font-size:16px}
-#panel #board .pairBtns button[data-bid]:not(.alt){position:relative;overflow:hidden;background:#10633f;color:white}
-#panel #board button[data-bid]:after{content:'';position:absolute;bottom:0;left:0;height:4px;background:#b5ec82;width:var(--remaining,100%);transition:width 1s linear}
+#panel #board .pairBtns button[data-bid]:not(.alt){position:relative;isolation:isolate;overflow:hidden;background:#202829;color:white}
+#panel #board button[data-bid]:after{content:'';position:absolute;inset:0 auto 0 0;z-index:-1;pointer-events:none;background:#087942;width:var(--remaining,100%);transition:width 1s linear}
 #panel #board .automatic{white-space:normal;min-width:0;gap:8px;padding:12px}
 body.inRide #panel #board.hasOffers>.clockline :is(h2,time){color:#183229}
 body.inRide #panel #board.hasOffers:not([hidden]){background:#f6f8f5;color:#172e23;max-width:640px}
@@ -476,3 +476,12 @@ body.inRide #panel #board.hasOffers:not([hidden]){background:#f6f8f5;color:#172e
 #driverSheet .yapeFields small{display:block;margin-top:5px;font-size:13px;color:#526557;line-height:1.4}
 #driverSheet .yapeFields small:empty,#driverSheet .yapeStatus:empty,#driverSheet [hidden]{display:none!important}
 #driverSheet .yapeStatus{font-size:14px;line-height:1.45;background:#eff5eb;padding:12px;border-radius:12px;margin:12px 0 0}
+#driverSheet .paidSuccess{display:grid;justify-items:center;gap:12px;text-align:center;margin:6px 0 15px;color:#124b36;font-size:19px}
+.paidSuccess svg{width:82px;height:82px}
+.paidSuccess small{font-size:14px}
+@media(prefers-reduced-motion:no-preference){
+ .paidSuccess svg{animation:paidPop .45s ease-out both}
+ .paidSuccess path{stroke-dasharray:48;animation:paidDraw .38s .18s ease-out both}
+}
+@keyframes paidPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+@keyframes paidDraw{from{stroke-dashoffset:48}to{stroke-dashoffset:0}}

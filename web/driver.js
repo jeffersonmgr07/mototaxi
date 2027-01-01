@@ -1,5 +1,5 @@
 import {report} from './care.js'
-export function workspace(api,run,refresh,money,address,labels,uid){
+export function workspace(api,run,refresh,money,address,labels,uid,home){
  const rpc=(op,data={})=>api('/rest/v1/rpc/moto_market',{op,data})
  const modal=document.createElement('dialog')
  modal.id='driverSheet';document.body.append(modal)
@@ -135,15 +135,21 @@ export function workspace(api,run,refresh,money,address,labels,uid){
    const finish=async(result,ref)=>{
     if(localStorage.getItem(key)!==ref||key!=='mp-live:'+uid())return
     if(!result.paid&&!result.declined&&!result.absent){
-     note.textContent='Pago sin confirmar. Verifica la recarga antes de volver a pagar.'
+     check.hidden=false;note.textContent='Pago sin confirmar. Verifica la recarga antes de volver a pagar.'
      return
     }
     localStorage.removeItem(key);localStorage.removeItem(pending);sync()
     if(result.absent){note.textContent='No se encontró la operación. Comprueba en Yape que no hubo un débito antes de intentar otra vez.';return}
     if(result.declined){note.textContent='Pago rechazado. Revisa tu celular y genera otro código.';return}
     content.hidden=pay.hidden=true
-    note.textContent='Recarga acreditada.'
-    await refresh()
+    check.hidden=true
+    note.className='paidSuccess'
+    note.innerHTML='<svg aria-hidden="true" viewBox="0 0 80 80"><circle cx="40" cy="40" r="38" fill="#dbf4df"/><circle cx="40" cy="40" r="29" fill="#147448"/><path d="M26 40l10 10 19-21" fill="none" stroke="white" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    put('strong','Recarga acreditada.',note)
+    const done=put('button','Continuar')
+    const leave=()=>{modal.close();home()}
+    done.onclick=close.onclick=leave
+    try{await refresh()}catch{put('small','Actualiza tu saldo cuando recuperes la conexión.',note)}
    }
    pay.onclick=()=>task(async()=>{
     if(localStorage.getItem(pending))return
@@ -170,13 +176,13 @@ export function workspace(api,run,refresh,money,address,labels,uid){
      }
      if(!modal.open||!otp.isConnected||key!=='mp-live:'+uid())return
      localStorage.setItem(key,ref);localStorage.setItem(pending,ref);sync()
-     note.textContent='Procesando pago…'
+     check.hidden=true;note.textContent='Procesando pago…'
      const result=await checkout({...data,ref,phone:number,yapeToken:token.id})
      if(['invalid','expired','request','access','configuration','amount'].includes(result.error)){
       localStorage.removeItem(pending);localStorage.removeItem(key);sync();return showError(result)
      }
      await finish(result,ref)
-    }catch{note.textContent=localStorage.getItem(pending)?'Verifica la recarga antes de volver a pagar.':'No se pudo conectar con Yape. Revisa tu conexión.'}
+    }catch{sync();note.textContent=localStorage.getItem(pending)?'Verifica la recarga antes de volver a pagar.':'No se pudo conectar con Yape. Revisa tu conexión.'}
     finally{amount.disabled=phone.disabled=otp.disabled=false;otp.value=''}
    })
    check.onclick=()=>task(async()=>{

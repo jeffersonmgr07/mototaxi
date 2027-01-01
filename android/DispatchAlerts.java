@@ -18,7 +18,14 @@ public final class DispatchAlerts extends Service implements LocationListener {
  private static final Set<String> sent=new LinkedHashSet<>();
  private String key;
  private boolean driver;
- private volatile Location fix;
+ private static volatile Location fix;
+ static String recentLocation(){
+  Location l=fix;
+  if(!running||l==null)return "";
+  long age=(SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos())/1000000L;
+  if(age<0||age>30000)return "";
+  return "["+l.getLatitude()+","+l.getLongitude()+","+l.getAccuracy()+","+age+"]";
+ }
  private volatile boolean stopped;
  private long lastPresence=-18000;
  private LocationManager manager;
@@ -62,14 +69,22 @@ public final class DispatchAlerts extends Service implements LocationListener {
    startForeground(94,n);
    if(driver){
     manager=getSystemService(LocationManager.class);
-    for(String provider:new String[]{"gps","network"})if(manager.isProviderEnabled(provider))manager.requestLocationUpdates(provider,15000,0,this);
+    for(String provider:new String[]{"gps","network"}){
+     try{
+      if(!manager.getAllProviders().contains(provider))continue;
+      manager.requestLocationUpdates(provider,8000,0,this);
+      Location last=manager.getLastKnownLocation(provider);
+      if(last!=null)onLocationChanged(last);
+     }catch(IllegalArgumentException|SecurityException unavailable){/* Try the other provider. */}
+    }
    }
    running=true;
    jobs.scheduleWithFixedDelay(this::check,1,4,TimeUnit.SECONDS);
   }catch(RuntimeException e){stopSelf();}
   return START_NOT_STICKY;
  }
- public void onLocationChanged(Location l){if(l.hasAccuracy()&&l.getAccuracy()<=150)fix=l;}
+ public void onLocationChanged(Location l){Location prev=fix;
+  if(l.hasAccuracy()&&l.getAccuracy()<=150&&(prev==null||l.getElapsedRealtimeNanos()>prev.getElapsedRealtimeNanos()))fix=l;}
  public void onProviderDisabled(String p){}
  public void onProviderEnabled(String p){}
  public void onStatusChanged(String p,int s,Bundle b){}
@@ -134,7 +149,7 @@ public final class DispatchAlerts extends Service implements LocationListener {
  }
  @Override public void onTimeout(int startId,int type){stopSelf();}
  @Override public void onDestroy(){
-  stopped=true;running=false;token=null;jobs.shutdownNow();
+  stopped=true;running=false;fix=null;token=null;jobs.shutdownNow();
   if(manager!=null)manager.removeUpdates(this);
   super.onDestroy();
  }

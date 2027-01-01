@@ -70,7 +70,7 @@ function reset(){
  document.body.classList.remove('driverHome','booking','inRide')
  document.body.dataset.screen='login'
  exchange.reset()
- clearInterval(watch);social.clear();el('ratings').replaceChildren()
+ clearInterval(watch);social.reset();el('ratings').replaceChildren()
  el('profileRead').replaceChildren();el('payInfo').replaceChildren();el('avatar').removeAttribute('src');el('lessons').replaceChildren()
  token='';userId=''; trip=null;el('carePanel').replaceChildren();el('emergency').replaceChildren();el('vehicleCard').replaceChildren()
  el('login').hidden=el('try').hidden=false;step(false); el('account').hidden=el('panel').hidden=true;el('queue').replaceChildren();el('fields').replaceChildren()
@@ -175,7 +175,7 @@ async function orderRoute(a,b,n){
 }
 el('returnPlan').onclick=()=>el('goMap').onclick?.()
 el('retryAccess').onclick=()=>run(openAccount)
-const driverPage=workspace(api,run,()=>update(),money,address,labels,()=>userId)
+const driverPage=workspace(api,run,()=>update(),money,address,labels,()=>userId,backHome)
 function account(view){
  if(fixed==='driver'&&view==='market')view='driver'
  if(fixed==='passenger'&&['driver','academy','history','earnings'].includes(view))return

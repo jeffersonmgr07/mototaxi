@@ -243,7 +243,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    if(arrived){
     if(t.boarding){
      const clock=put(card.querySelector('h2'),'span','');clock.className='chip boarding';clock.dataset.until=t.boarding
-     const alert=put(card,'p',t.me?'Si el pasajero aún no sale, contáctalo. La espera adicional podría generar un cargo. Si ya partieron, pulsa Iniciar viaje.':'Superaste el tiempo de espera. La demora podría generar un cargo adicional. Si ya partieron, avisa al conductor para que marque Iniciar viaje.')
+     const alert=put(card,'p',t.me?'Si el pasajero aún no sale, contáctalo. La espera adicional podría generar un cargo. Si ya partieron, pulsa Iniciar viaje.':'Superaste el tiempo de espera. La demora podría generar un cargo adicional. Si ya partieron, avisa al conductor para que marque el viaje como iniciado.')
      alert.className='waitAlert';alert.role='status'
      updateBoarding(clock,alert)
     }
@@ -506,7 +506,43 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
  function tickBars(){
   for(const b of board.querySelectorAll('[data-bid]'))b.style.setProperty('--remaining',Math.min(100,left(b.dataset.bid)*100/Number(b.dataset.duration))+'%')
  }
- let locationFix=null,lastPing=0
+ let locationFix=null,lastPing=0,onlineWatch=null,fixGeneration=0,retryAt=0,renewAt=0
+ function stopOnline(){
+  if(onlineWatch!==null)navigator.geolocation?.clearWatch?.(onlineWatch)
+  onlineWatch=null;fixGeneration++;retryAt=renewAt=0
+ }
+ function stale(){return !locationFix||Date.now()-locationFix.timestamp>30000}
+ function onlineGps(){
+  if(app!=='driver'||!subscribed||document.hidden||ride)return
+  const now=Date.now()
+  if(onlineWatch!==null&&stale()&&now>=renewAt)stopOnline()
+  const gen=fixGeneration
+  const accept=p=>{
+   if(!p||gen!==fixGeneration||!subscribed||document.hidden||ride)return
+   const c=p.coords
+   if(!c||![p.timestamp,c.latitude,c.longitude,c.accuracy].every(Number.isFinite)||c.accuracy>150||
+     Date.now()-p.timestamp>30000||p.timestamp>Date.now()+2000||locationFix&&locationFix.timestamp>=p.timestamp)return
+   const resume=stale()
+   locationFix=p
+   if(resume&&!loading&&timer)queueMicrotask(poll)
+  }
+  const raw=window.Vault?.dispatchFix?.()
+  if(raw){
+   const [latitude,longitude,accuracy,age]=JSON.parse(raw)
+   accept({coords:{latitude,longitude,accuracy},timestamp:now-age})
+  }
+  const geo=navigator.geolocation
+  if(!geo)return
+  const opts={enableHighAccuracy:true,maximumAge:8000,timeout:12000}
+  if(onlineWatch===null&&geo.watchPosition){
+   renewAt=now+30000
+   onlineWatch=geo.watchPosition(accept,()=>{},opts)
+  }
+  if((!locationFix||now-locationFix.timestamp>18000)&&now>=retryAt){
+   retryAt=now+13000
+   geo.getCurrentPosition?.(accept,()=>{},opts)
+  }
+ }
  function presence(){
   if(!subscribed||app!=='driver'||document.hidden||!locationFix)return
   const viewing=document.querySelector('dialog[open]')?undefined:Array.from(feed.querySelectorAll('[data-search]')).find(c=>{
@@ -527,6 +563,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   return Math.min(180,Math.max(1,Math.ceil(meters*1.3/250)))
  }
  function availability(on){
+  if(!on){stopOnline();locationFix=null;lastPing=0}
   subscribed=on
   $('checkOffers').innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="'+(on?'#ff766e':'#a7ef67')+'" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="'+(on?'M6 6l12 12':'M7 12l3 3 7-7')+'"/></svg>'+(on?'Desconectarme':'Conectarme')
   $('availability').textContent=on?'En línea · Se aceptan servicios':'No se aceptan servicios'
@@ -543,8 +580,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
  async function inbox(force=true){
   const stamp=epoch
   if(!subscribed)return
-  const stale=()=>!locationFix||locationFix.coords.accuracy>150||Date.now()-locationFix.timestamp>40000
-  if(stale()&&app==='driver'&&navigator.geolocation)locationFix=await new Promise(resolve=>navigator.geolocation.getCurrentPosition(resolve,()=>resolve(null),{enableHighAccuracy:true,maximumAge:15000,timeout:9000}))
+  onlineGps()
   if(stamp!==epoch||!subscribed)return
   if(stale()&&app==='driver'){
    $('availability').textContent='Sin ubicación · Esperando GPS'
@@ -632,6 +668,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   const stamp=epoch
   loading=true
   try{
+   if(!previous)onlineGps()
    const rows=(await rpc('tracking')).filter(t=>!app||!!t.me===(app==='driver'))
    if(stamp!==epoch)return
    const key=rows.map(t=>t.ride+t.status).sort().join()
@@ -653,8 +690,9 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
      ask('Puedes seguir recibiendo solicitudes.',{title:'El pasajero canceló el viaje',yes:'Entendido',notice:true}).then(()=>stamp===epoch&&rpc('ack_cancel',event)).catch(()=>{}).finally(()=>notifying=false)
     }
    }
+   if(rows.some(t=>t.me))stopOnline()
    if(!rows.some(t=>t.me)){
-    if(!rows.length&&subscribed&&$('driver').open&&!$('driver').hidden){await inbox(false);if(subscribed)await listen(true)}
+    if(!rows.length&&subscribed&&(app==='driver'||$('driver').open&&!$('driver').hidden)){await inbox(false);if(subscribed)await listen(true)}
     const s=app==='driver'?{}:await rpc('options')
     if(stamp===epoch){
      if(app==='passenger'){
@@ -669,13 +707,13 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   finally{loading=false}
  }
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){if($('contactDialog').open)$('contactDialog').close();if(watch!==null){autoGps='';stop();$('gpsNote').textContent='GPS pausado. Vuelve a activarlo.'}}
+  if(document.hidden){stopOnline();if($('contactDialog').open)$('contactDialog').close();if(watch!==null){autoGps='';stop();$('gpsNote').textContent='GPS pausado. Vuelve a activarlo.'}}
   else if(timer)poll()
  })
  return {reset,start:()=>{
   if(app==='driver'&&window.Vault?.listening?.())availability(true)
   if(app)window.Vault?.askAlerts?.()
-  clearInterval(ticker);ticker=setInterval(tick,1000);clearInterval(timer);poll();timer=setInterval(()=>{if(document.body.classList.contains('accountView'))poll()},2500)},
+  clearInterval(ticker);ticker=setInterval(tick,1000);clearInterval(timer);poll();timer=setInterval(()=>{if(subscribed||document.body.classList.contains('accountView'))poll()},2500)},
  async plan(pickup,destination,riders){
   const data={pickup,destination,riders},s=await rpc('preview',data)
   const box=$('proposal');box.replaceChildren();box.hidden=false
@@ -702,7 +740,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
 }
 
 export function moto(color=''){
-  const palette={roj:'#c93532',azul:'#2969c7',verd:'#547933',amarill:'#eaae15',negr:'#313438',blanc:'#e1e3e0',naranj:'#df6524',gris:'#818789',plat:'#acb4bf',fucsia:'#d33889',morad:'#8146ac',rosad:'#e65498'}
+  const palette={roj:'#c93532',azul:'#2969c7',verd:'#547933',amarill:'#eaae15',negr:'#151719',blanc:'#fafafa',naranj:'#df6524',gris:'#818789',plat:'#acb4bf',fucsia:'#d33889',morad:'#8146ac',rosad:'#e65498'}
   const shade=Object.entries(palette).find(([k])=>color?.toLowerCase().includes(k))?.[1]||'#59743a'
   return '<svg viewBox="0 0 80 80" aria-hidden="true"><path stroke="#18211a" stroke-width="11" stroke-linecap="round" d="M18 56v8m44-8v8M40 60v11"/><rect x="9" y="10" width="62" height="52" rx="16" fill="'+shade+'" stroke="#fff" stroke-width="2"/><path fill="#ffe8bb" d="M9 19Q8 4 40 4T71 19Q40 13 9 19"/><path fill="#14201f" d="M15 39l3-17Q24 15 40 25Q56 15 62 22l3 17Q40 43 15 39"/><g fill="#fff1c7"><circle cx="21" cy="50" r="5"/><circle cx="59" cy="50" r="5"/></g><path d="M30 49q10 14 20 0" fill="'+shade+'" stroke="#ffe8bb" stroke-width="3"/><g fill="#fff"><circle cx="30" cy="33" r="3"/><circle cx="50" cy="33" r="3"/></g></svg>'
  }

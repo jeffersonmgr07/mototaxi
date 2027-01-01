@@ -11,15 +11,28 @@ export function community(api,run,home,icon){
  }
  const dialog=put(document.body,'dialog','','reviewSheet')
  const skipped=new Set()
+ let queue=[],batch=0
+ function reset(){
+  clear();queue=[];skipped.clear();batch=0
+  if(dialog.open)dialog.close()
+ }
  function dismiss(){
   if(dialog.dataset.id)skipped.add(dialog.dataset.id)
-  dialog.close();home()
+  dialog.close();nextReview()
  }
  dialog.oncancel=e=>{e.preventDefault();dismiss()}
  async function pending(){
-  const trips=await rpc('pending')
+  if(dialog.open)return
+  const stamp=generation,trips=await rpc('pending')
+  if(dialog.open||stamp!==generation)return
   reviews.replaceChildren()
-  for(const t of trips){
+  queue=trips.filter(t=>!skipped.has(t.id)&&(!globalThis.Vault?.role||!!t.passenger===(window.Vault.role()==='passenger')))
+  batch=queue.length
+  if(batch)nextReview()
+ }
+ function nextReview(){
+  while(queue.length){
+   const t=queue.shift()
    if(globalThis.Vault?.role&&!!t.passenger!==(window.Vault.role()==='passenger'))continue
    if(skipped.has(t.id)||dialog.open)continue
    dialog.replaceChildren();dialog.dataset.id=t.id
@@ -27,6 +40,7 @@ export function community(api,run,home,icon){
    const form=put(dialog,'form','')
    const title=put(form,'h2',t.passenger?'Califica al conductor':'Califica al pasajero')
    const summary=put(form,'div','')
+   if(batch>1)put(summary,'small','Valoración '+(batch-queue.length)+' de '+batch)
    put(summary,'small',t.passenger?'Tu última carrera fue a':'Este servicio fue a')
    put(summary,'b',t.destination.split(' (')[0])
    {
@@ -60,11 +74,16 @@ export function community(api,run,home,icon){
    dialog.showModal()
    form.onsubmit=e=>{e.preventDefault();run(async()=>{
     if(!stars){error.textContent='Selecciona de una a cinco estrellas.';return}
+    close.disabled=true
+    dialog.oncancel=event=>event.preventDefault()
     try{
     await rpc('rate',{ride:t.id,stars,badges:Array.from(tags.querySelectorAll('[aria-pressed=true]'),b=>b.textContent),note:stars===5?'':note.value})
-    dismiss()}catch{error.textContent='No se guardó la valoración. Intenta de nuevo.'}
+    if(dialog.open&&dialog.dataset.id===t.id)dismiss()}catch{error.textContent='No se guardó la valoración. Intenta de nuevo.'}
+    finally{close.disabled=false;dialog.oncancel=e=>{e.preventDefault();dismiss()}}
    })}
+   return
   }
+  home()
  }
  async function course(){
   const box=$('lessons')
@@ -76,5 +95,5 @@ export function community(api,run,home,icon){
   put(box,'p','Próximamente anunciaremos las condiciones y beneficios del programa.')
  }
  $('academy').ontoggle=()=>{if($('academy').open)run(course)}
- return {pending,clear}
+ return {pending,clear,reset}
 }
