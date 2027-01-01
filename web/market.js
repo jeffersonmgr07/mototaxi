@@ -138,6 +138,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   const key=rows.map(t=>t.ride+t.status).sort().join(),stamp=epoch
   const background=service&&window.Vault.currentGps()
   if(background)ride=background
+  if(service&&autoGps&&!background&&watch===null){autoGps='';cardVersion=''}
   bg.hidden=true
   if(!background&&ride&&watch===null)ride=''
   if(ride&&!rows.some(t=>t.ride===ride&&t.me))stop()
@@ -550,7 +551,7 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
    return r.width&&r.top<innerHeight-60&&r.bottom>90
   })?.dataset.search
   const age=Date.now()-locationFix.timestamp
-  if(age>60000||Date.now()-lastPing<(viewing?6000:20000))return
+  if(age>60000||Date.now()-lastPing<(viewing?6000:15000))return
   lastPing=Date.now()
   rpc('presence',{lat:locationFix.coords.latitude,lon:locationFix.coords.longitude,age:Math.max(0,Math.round(age)),viewing,near:true,expand:true}).catch(()=>{})
  }
@@ -562,11 +563,24 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   const meters=L.latLng(c.latitude,c.longitude).distanceTo([f.lat,f.lon])
   return Math.min(180,Math.max(1,Math.ceil(meters*1.3/250)))
  }
+ function connection(state,text){
+  const box=$('availability')
+  box.dataset.link=state
+  box.textContent=text
+  let warning=document.getElementById('batteryWarning')
+  if(!warning && app==='driver'){
+   warning=document.createElement('div');warning.id='batteryWarning';box.after(warning)
+  }
+  if(warning){
+   const reason=subscribed?window.Vault?.restrictions?.()||'':''
+   warning.textContent=reason;warning.hidden=!reason
+  }
+ }
  function availability(on){
   if(!on){stopOnline();locationFix=null;lastPing=0}
   subscribed=on
   $('checkOffers').innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="'+(on?'#ff766e':'#a7ef67')+'" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="'+(on?'M6 6l12 12':'M7 12l3 3 7-7')+'"/></svg>'+(on?'Desconectarme':'Conectarme')
-  $('availability').textContent=on?'En línea · Se aceptan servicios':'No se aceptan servicios'
+  connection(on?'connecting':'off',on?'Conectando…':'No se aceptan servicios')
   $('availability').classList.toggle('online',on)
  }
  const seen=new Set()
@@ -583,14 +597,15 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   onlineGps()
   if(stamp!==epoch||!subscribed)return
   if(stale()&&app==='driver'){
-   $('availability').textContent='Sin ubicación · Esperando GPS'
+   connection('gps','Sin ubicación · Esperando GPS')
    feed.classList.remove('incoming');feedKey='';feed.textContent='Activa el GPS preciso para recibir solicitudes hasta 10 km.'
    return
   }
-  if(app==='driver')availability(true)
+  if(app==='driver'&&navigator.onLine===false){connection('retry','Sin internet · Reconectando…');return}
   const rows=await rpc('requests',stale()?{}:{near:true,expand:true,lat:locationFix.coords.latitude,lon:locationFix.coords.longitude})
   if(stamp!==epoch)return
   if(!subscribed)return
+  if(app==='driver')connection('ok','En línea · GPS activo')
   const next=JSON.stringify(rows.filter(f=>left(f.expires)>0))
   if(!force&&next===feedKey){presence();return}
   feedKey=next;queueMicrotask(presence)
@@ -656,7 +671,10 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
   run(async()=>{
   if(!subscribed){
    availability(true)
-   try{await inbox();await listen(true)}catch(e){window.Vault?.stopAlerts?.();availability(false);throw e}
+   try{await inbox();if(subscribed)await listen(true)}catch(e){
+    if(app!=='driver'){availability(false);throw e}
+    if(subscribed)connection('retry','Reconectando · Verifica tu conexión')
+   }
   }else {
    lastPing=0
    window.Vault?.stopAlerts?.();seen.clear();feed.classList.remove('incoming');availability(false);locationFix=null;feed.replaceChildren();feedKey='';dismissed.clear();for(const m of maps)m.remove();maps=[]
@@ -703,12 +721,26 @@ export function market(api,run,refresh,startNative,listen=async()=>{}){
     }
    }else offers({})
    $('marketError').textContent=''
-  }catch{if($('contactDialog').open)$('contactDialog').close();$('marketError').textContent='Sin conexión. Actualiza antes de confirmar.';live.hidden=true}
+  }catch{if(subscribed&&app==='driver')connection('retry','Reconectando · Verifica tu conexión');if($('contactDialog').open)$('contactDialog').close();$('marketError').textContent='Sin conexión. Actualiza antes de confirmar.';live.hidden=true}
   finally{loading=false}
  }
+ function resume(){
+  if(!timer||document.hidden)return
+  if(app==='driver'){
+   lastPing=0;retryAt=0
+   if(subscribed){connection('connecting','Actualizando ubicación…');onlineGps()}
+   if(service&&autoGps&&!window.Vault.currentGps()){autoGps='';cardVersion=''}
+  }
+  poll()
+ }
+ window.addEventListener('online',resume)
+ window.addEventListener('driverResume',resume)
+ window.addEventListener('offline',()=>{
+  if(subscribed&&app==='driver')connection('retry','Sin internet · Reconectando…')
+ })
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden){stopOnline();if($('contactDialog').open)$('contactDialog').close();if(watch!==null){autoGps='';stop();$('gpsNote').textContent='GPS pausado. Vuelve a activarlo.'}}
-  else if(timer)poll()
+  else resume()
  })
  return {reset,start:()=>{
   if(app==='driver'&&window.Vault?.listening?.())availability(true)

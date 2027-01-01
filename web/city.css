@@ -485,3 +485,19 @@ body.inRide #panel #board.hasOffers:not([hidden]){background:#f6f8f5;color:#172e
 }
 @keyframes paidPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
 @keyframes paidDraw{from{stroke-dashoffset:48}to{stroke-dashoffset:0}}
+#availability[data-link=retry],#availability[data-link=gps],#availability[data-link=connecting],#batteryWarning{background:#fff0d6;color:#79420b}
+#availability[data-link=ok]{background:#def4e7;color:#095630}
+#batteryWarning:not([hidden]){display:block;font-size:14px;border-radius:10px;padding:9px 12px;line-height:1.4}
+[data-screen=review] #account>:not(#review){display:none!important}
+.opsOverview{margin:12px 0 20px}
+.opsHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+#review .opsHead button{width:auto;min-height:36px;padding:8px 12px;margin:0}
+.opsGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,46%),1fr));gap:8px}
+.opsGrid>div{padding:12px;background:#eff5ef;border-radius:14px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;color:#264334;min-width:0}
+.opsGrid>div:nth-child(-n+2){background:#123f32;color:white}
+.opsGrid strong{font-size:20px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.opsGrid small{color:inherit;font-size:13px;line-height:1.2}
+.opsStatus,.opsLog,.opsMap p{font-size:14px;line-height:1.45}
+.opsStatus:empty{display:none}
+.opsMap label{display:block;margin:12px 0}
+.opsMap select{font-size:16px;width:100%;padding:10px;border:1px solid #acbfb6;border-radius:12px;background:#f6faf7;color:#183c2b;margin-top:5px}

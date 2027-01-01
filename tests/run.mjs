@@ -11,7 +11,7 @@ try {
  for(const f of readdirSync('supabase/migrations').sort()) if(f.endsWith('.sql')) await db.exec(readFileSync('supabase/migrations/'+f,'utf8'))
  // PGlite has no PostGIS. Only stub polygon resolution here. Run tests/territory.sql with PostGIS.
  await db.exec(`create table moto.areas(code text,kind text,active boolean,attributes jsonb);
- create table moto.edits(actor uuid,payload jsonb);
+ create table moto.edits(actor uuid,payload jsonb,ts timestamptz default now());
  create function moto.at_area(label text) returns moto.areas language sql as $$ select * from moto.areas where active and code=label limit 1 $$;`)
  const fleet=readFileSync('supabase/postgis/20261229090000_fleet.sql','utf8')
  await db.exec(fleet.slice(0,fleet.indexOf('create function moto.at_area'))+fleet.slice(fleet.indexOf('create function moto.fleet_guard')))
@@ -54,7 +54,9 @@ try {
  await db.exec(readFileSync("supabase/postgis/20261231185000_map_icons.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20261231185500_checkout_pro.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20270101015000_neutral_markers.sql","utf8"))
- await db.exec(readFileSync("tests/block2.sql","utf8"))
+ await db.exec(readFileSync("supabase/postgis/20270101031000_operations.sql","utf8"))
+ await db.exec("set role anon;select public.moto_follow(gen_random_uuid());reset role;")
+ await db.exec(readFileSync("tests/block2.sql" ,"utf8"))
  console.log((await db.exec(readFileSync('tests/journey.sql','utf8'))).flatMap(r=>r.rows))
  await db.exec("select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false)")
  const approval=readFileSync('tests/files.mock.sql','utf8').replace("assert public.mototaxi('view')->>'available'='1000';",`
@@ -62,13 +64,19 @@ try {
  assert public.mototaxi('view')->>'available'='1000';
  perform set_config('request.jwt.claim.sub',a,true);
  perform public.moto_fleet('unit','{"plate":"ABC123","model":"Torito","seats":3,"enabled":true,"approved_areas":[],"blocked_areas":[]}');
+ assert public.moto_operations('{}')->>'radius'='3';
+ perform public.moto_operations('{"action":"map","radius":4,"refresh":15,"was_radius":3,"was_refresh":20}');
+ assert public.moto_operations('{}')->>'refresh'='15';
  perform public.moto_market('cases');perform public.moto_market('groups');perform public.moto_market('cancel_stats');
  perform public.moto_market('addresses','{"revision":0,"items":[{"name":"Casa","lat":-12.2,"lng":-76.85}]}');
  perform public.moto_market('emergency','{"contact":{"country":"PE","name":"Prueba","phone":"+51911111111","relation":"Amiga"}}');
  assert public.moto_market('my_data')#>>'{emergency,relation}'='Amiga';
  perform set_config('request.jwt.claim.sub',u::text,true);
  assert public.moto_market('my_data')->'emergency'='null'::jsonb;
- begin perform public.moto_market('cases');raise exception 'ACL';exception when insufficient_privilege then null;end;
+ begin assert public.moto_operations('{}')->>'radius'='3';
+ perform public.moto_operations('{"action":"map","radius":4,"refresh":15,"was_radius":3,"was_refresh":20}');
+ assert public.moto_operations('{}')->>'refresh'='15';
+ perform public.moto_market('cases');raise exception 'ACL';exception when insufficient_privilege then null;end;
  ${readFileSync('tests/care.sql','utf8')}
  `)
  console.log('Final approval and fleet', (await db.exec(approval)).flatMap(r=>r.rows))

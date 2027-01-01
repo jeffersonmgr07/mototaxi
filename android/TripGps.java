@@ -9,7 +9,7 @@ import java.io.OutputStream;
 import java.util.concurrent.*;
 import org.json.JSONObject;
 
-// The session is held in memory only. Never restart after process death.
+// Resume only the trip associated with the same encrypted session.
 public final class TripGps extends Service implements LocationListener {
  static volatile String active="";
  private final Handler main=new Handler(Looper.getMainLooper());
@@ -17,13 +17,14 @@ public final class TripGps extends Service implements LocationListener {
  private LocationManager manager;
  private volatile boolean stopped;
  private boolean sending;
- private String ride,jwt,key;
- private long last;
+ private String ride,sid,key;
+ private long last,lastFix;
+ private boolean lost;
  public IBinder onBind(Intent i){return null;}
  public int onStartCommand(Intent i,int flags,int startId){
   if(i==null||"stop".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}
-  if(manager!=null)return START_NOT_STICKY;
-  ride=i.getStringExtra("ride");jwt=i.getStringExtra("jwt");key=i.getStringExtra("key");
+  if(manager!=null)return START_REDELIVER_INTENT;
+  ride=i.getStringExtra("ride");sid=i.getStringExtra("sid");key=i.getStringExtra("key");
   NotificationManager nm=getSystemService(NotificationManager.class);
   nm.createNotificationChannel(new NotificationChannel("trip","Viaje en curso",NotificationManager.IMPORTANCE_LOW));
   PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,TripGps.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
@@ -36,7 +37,7 @@ public final class TripGps extends Service implements LocationListener {
    boolean registered=false;
    for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER}){
     try{
-     if(!manager.isProviderEnabled(provider))continue;
+     if(!manager.getAllProviders().contains(provider))continue;
      manager.requestLocationUpdates(provider,5000,0,this);
      registered=true;
      Location recent=manager.getLastKnownLocation(provider);
@@ -44,18 +45,22 @@ public final class TripGps extends Service implements LocationListener {
     }catch(IllegalArgumentException ignored){}
    }
    if(!registered){stopSelf();return START_NOT_STICKY;}
-   active=ride;last=SystemClock.elapsedRealtime();
+   active=ride;lastFix=last=SystemClock.elapsedRealtime();
 
    main.postDelayed(new Runnable(){public void run(){
     if(stopped)return;
-    if(SystemClock.elapsedRealtime()-last>60000&&!sending)send(null);
-    main.postDelayed(this,30000);
-   }},30000);
+    if(SystemClock.elapsedRealtime()-lastFix>=30000){
+     if(!lost){DispatchAlerts.alert(TripGps.this,"lost:"+SystemClock.elapsedRealtime(),"GPS del viaje sin señal","Revisa tu ubicación precisa.");lost=true;}
+     for(String p:new String[]{"gps","network"})try{manager.requestLocationUpdates(p,5000,0,TripGps.this);}catch(RuntimeException ignored){}
+    }
+    if(SystemClock.elapsedRealtime()-last>30000&&!sending)send(null);
+    main.postDelayed(this,15000);
+   }},15000);
   }catch(RuntimeException e){stopSelf();}
-  return START_NOT_STICKY;
+  return START_REDELIVER_INTENT;
  }
  public void onLocationChanged(Location l){
-  if(!sending&&l.hasAccuracy()&&l.getAccuracy()<=150&&SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos()<20000000000L)send(l);
+  if(!sending&&l.hasAccuracy()&&l.getAccuracy()<=150&&SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos()<20000000000L){lastFix=SystemClock.elapsedRealtime();lost=false;send(l);}
  }
  private void send(Location l){
   if(stopped)return;
@@ -63,6 +68,8 @@ public final class TripGps extends Service implements LocationListener {
   worker.execute(()->{
    HttpURLConnection c=null;
    try{
+    String jwt=Session.access(this,sid,key);
+    if(stopped)return;
     JSONObject data=new JSONObject().put("ride",ride);
     if(l!=null)data.put("lat",l.getLatitude()).put("lon",l.getLongitude()).put("accuracy",(int)Math.ceil(l.getAccuracy()));
     byte[] payload=new JSONObject().put("op",l==null?"tracking":"gps").put("data",data).toString().getBytes("UTF-8");
@@ -79,7 +86,7 @@ public final class TripGps extends Service implements LocationListener {
     }
     main.post(()->{sending=false;last=SystemClock.elapsedRealtime();});
    }catch(java.io.IOException network){
-    main.post(()->{sending=false;if(SystemClock.elapsedRealtime()-last>180000)stopSelf();});
+    main.post(()->{sending=false;if(SystemClock.elapsedRealtime()-last>1800000)stopSelf();});
    }catch(Exception e){stopSelf();}
    finally{if(c!=null)c.disconnect();}
   });

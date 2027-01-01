@@ -186,8 +186,59 @@ export async function vehicle(rpc,api,uid,icon){
 }
 
 export function operations(rpc,api,url){
+function overview(box,api){
+ const panel=add(box,'section','','opsOverview')
+ const head=add(panel,'div','','opsHead')
+ const stamp=add(head,'small','Consultando datos de hoy…')
+ const refresh=button(head,'Actualizar',()=>load())
+ const tiles=add(panel,'div','','opsGrid')
+ const map=add(panel,'details','','opsMap')
+ add(map,'summary','Mapa de pasajeros')
+ add(map,'p','Ajusta las motos visibles antes de solicitar un viaje. Estos valores no cambian el radio de despacho.')
+ const form=add(map,'form')
+ const choice=(text,values,unit)=>{
+  const field=add(form,'label',text),select=add(field,'select')
+  for(const n of values)select.add(new Option(n+' '+unit,n))
+  return select
+ }
+ const radius=choice('Radio visible',[1,2,3,4,5,6,7,8,9,10],'km')
+ const period=choice('Actualizar cada',[10,15,20,30,45,60],'s')
+ const save=add(form,'button','Guardar cambios')
+ const status=add(panel,'p','','opsStatus');status.role='status'
+ const log=add(map,'div','','opsLog')
+ const date=iso=>new Date(iso).toLocaleString('es-PE',{timeZone:'America/Lima',dateStyle:'short',timeStyle:'short'})
+ const money=n=>'S/ '+(n/100).toFixed(2)
+ let last,loading=false
+ async function load(data={}){
+  if(loading)return
+  loading=true;save.disabled=refresh.disabled=true
+  status.textContent='Consultando…'
+  try{
+   const s=await api('/rest/v1/rpc/moto_operations',{data})
+   if(!panel.isConnected||$('review').hidden)return
+   last=s;stamp.textContent='Hoy en Lima · '+date(s.at)
+   tiles.replaceChildren()
+   for(const [title,value] of [['GPS reciente · libres',s.online],['En servicio',s.active],['Completados hoy',s.trips],['Comisiones hoy',money(s.fees)],['Recargas hoy',money(s.paid)],['Casos pendientes',s.cases],['Expedientes por revisar',s.files],['Celulares por revisar',s.phones]]){
+    const tile=add(tiles,'div')
+    add(tile,'small',title);add(tile,'strong',value)
+   }
+   radius.value=s.radius;period.value=s.refresh
+   log.replaceChildren()
+   if(s.changes.length)add(log,'b','Últimos cambios')
+   for(const item of s.changes)add(log,'p',date(item.ts)+' · '+item.radius+' km · '+item.refresh+' s')
+   status.textContent=data.action?'Mapa actualizado.':''
+  }catch{
+   status.textContent='No se pudo completar la operación. Actualiza el panel y verifica tu sesión.'
+  }finally{loading=false;refresh.disabled=false;save.disabled=!last}
+ }
+ form.onsubmit=e=>{
+  e.preventDefault()
+  if(last&&!loading&&radius.value&&period.value)load({action:'map',radius:+radius.value,refresh:+period.value,was_radius:last.radius,was_refresh:last.refresh})
+ }
+ load()
+}
  const box=$('carePanel')
- box.replaceChildren()
+ box.replaceChildren();overview(box,api)
  for(const [op,title] of Object.entries({cases:'Incidentes y objetos',changes:'Cambios de vehículo',groups:'Servicios múltiples',cancel_stats:'Cancelaciones'})){
   const section=add(box,'details')
   add(section,'summary',title)

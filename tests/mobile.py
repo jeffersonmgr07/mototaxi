@@ -273,6 +273,12 @@ window.fetch=async(url,opts)=>{
      t.evaluate('window.gpsUpdate(-12.23)')
      assert t.locator('#checkOffers svg').get_attribute('stroke')=='#ff766e'
      t.get_by_text('Esperando nuevas solicitudes…').wait_for()
+     t.evaluate("window.Vault.restrictions=()=>'Ahorro de batería activo';window.dispatchEvent(new Event('offline'))")
+     t.get_by_text('Sin internet · Reconectando…',exact=True).wait_for()
+     t.get_by_text('Ahorro de batería activo',exact=True).wait_for()
+     t.evaluate("window.dispatchEvent(new Event('online'))")
+     t.get_by_text('En línea · GPS activo',exact=True).wait_for()
+     t.evaluate("window.dispatchEvent(new Event('driverResume'))")
      t.evaluate('window.gpsUpdate(-12.24)')
      t.wait_for_function('window.requestPosition===-12.24')
      t.locator('#checkOffers').click()

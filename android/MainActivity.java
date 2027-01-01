@@ -44,7 +44,8 @@ public final class MainActivity extends Activity {
  private void display(){
   needsUnlock=false;web.onResume();web.setVisibility(View.VISIBLE);
   if(!loaded||redirect!=null){loaded=true;web.loadUrl(home());}
-  else if(dispatchRequested){dispatchRequested=false;web.evaluateJavascript("window.dispatchEvent(new Event('dispatchOpen'))",null);}
+  else web.evaluateJavascript("window.dispatchEvent(new Event('driverResume'))",null);
+  if(dispatchRequested){dispatchRequested=false;web.evaluateJavascript("window.dispatchEvent(new Event('dispatchOpen'))",null);}
  }
  @Override protected void onNewIntent(Intent next){super.onNewIntent(next);redirect=next.getData();dispatchRequested=next.getBooleanExtra("dispatch",false);}
  @Override protected void onStop(){
@@ -94,10 +95,10 @@ public final class MainActivity extends Activity {
   @JavascriptInterface public void alertTrip(String id,String title,String body){
    DispatchAlerts.alert(MainActivity.this,id,title,body);
   }
-  @JavascriptInterface public void stopAlerts(){stopService(new Intent(MainActivity.this,DispatchAlerts.class));}
+  @JavascriptInterface public void stopAlerts(){DispatchAlerts.cancelled=true;stopService(new Intent(MainActivity.this,DispatchAlerts.class));}
   @JavascriptInterface public void listen(String jwt,String key){
    if(jwt==null||jwt.isEmpty())return;
-   if(DispatchAlerts.running){DispatchAlerts.token=jwt;return;}
+   if(DispatchAlerts.running&&!DispatchAlerts.cancelled)return;
    runOnUiThread(()->{
     if(!DispatchAlerts.visible)return;
     if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
@@ -105,7 +106,7 @@ public final class MainActivity extends Activity {
      return;
     }
     if("driver".equals(role())&&checkSelfPermission("android.permission.ACCESS_FINE_LOCATION")!=0)return;
-    try{startForegroundService(new Intent(MainActivity.this,DispatchAlerts.class).putExtra("jwt",jwt).putExtra("key",key));}
+    try{DispatchAlerts.cancelled=false;startForegroundService(new Intent(MainActivity.this,DispatchAlerts.class).putExtra("sid",Session.id(jwt)).putExtra("key",key));}
     catch(RuntimeException ex){android.widget.Toast.makeText(MainActivity.this,"No se pudieron activar los avisos en segundo plano",android.widget.Toast.LENGTH_LONG).show();}
    });
   }
@@ -117,17 +118,9 @@ public final class MainActivity extends Activity {
     runOnUiThread(()->requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},38));return false;
    }
    try{
-    startForegroundService(new Intent(MainActivity.this,TripGps.class).putExtra("ride",ride).putExtra("jwt",jwt).putExtra("key",key));
+    startForegroundService(new Intent(MainActivity.this,TripGps.class).putExtra("ride",ride).putExtra("sid",Session.id(jwt)).putExtra("key",key));
     return true;
    }catch(RuntimeException e){return false;}
-  }
-  private SecretKey key() throws Exception{
-   KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
-   if(ks.containsAlias("session"))return (SecretKey)ks.getKey("session",null);
-   KeyGenerator g=KeyGenerator.getInstance("AES","AndroidKeyStore");
-   g.init(new KeyGenParameterSpec.Builder("session",KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
-     .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
-   return g.generateKey();
   }
   @JavascriptInterface public String role(){return getPackageName().endsWith("driver")?"driver":"passenger";}
   @JavascriptInterface public boolean locked(){return getSharedPreferences("prefs",0).getBoolean("lock",false);}
@@ -142,25 +135,17 @@ public final class MainActivity extends Activity {
    if("https".equals(u.getScheme())&&API.equals(u.getHost())&&"/auth/v1/authorize".equals(u.getPath())&&"google".equals(u.getQueryParameter("provider")))
     runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(android.content.ActivityNotFoundException ignored){}});
   }
-  @JavascriptInterface public synchronized String read(String name){
-   if(!name.startsWith("moto-04"))return null;
-   String data=getSharedPreferences("vault",0).getString(name,null);
-   if(data==null)return null;
-   try{
-    String[] pair=data.split(":");Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
-    c.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(pair[0],2)));
-    c.updateAAD(name.getBytes("UTF-8"));return new String(c.doFinal(Base64.decode(pair[1],2)),"UTF-8");
-   }catch(Exception ex){erase(name);return null;}
+  @JavascriptInterface public String read(String n){return Session.read(MainActivity.this,n);}
+  @JavascriptInterface public boolean save(String n,String value){return Session.save(MainActivity.this,n,value);}
+  @JavascriptInterface public void erase(String n){Session.erase(MainActivity.this,n);}
+  @JavascriptInterface public String restrictions(){
+   if(!"driver".equals(role()))return "";
+   if(checkSelfPermission("android.permission.ACCESS_FINE_LOCATION")!=0)return "Activa la ubicación precisa para recibir pedidos con la pantalla bloqueada.";
+   if(!getSystemService(android.app.NotificationManager.class).areNotificationsEnabled())return "Permite las notificaciones para recibir avisos con la pantalla bloqueada.";
+   if(android.os.Build.VERSION.SDK_INT>=28&&getSystemService(android.app.ActivityManager.class).isBackgroundRestricted())return "Android restringe MotoDriver en segundo plano. Revisa la batería en Ajustes.";
+   if(getSystemService(android.os.PowerManager.class).isPowerSaveMode())return "Ahorro de batería activo. La ubicación puede tardar en actualizarse.";
+   return "";
   }
-  @JavascriptInterface public synchronized boolean save(String name,String data){
-   if(!name.startsWith("moto-04"))return false;
-   try{
-    Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());c.updateAAD(name.getBytes("UTF-8"));
-    String sealed=Base64.encodeToString(c.getIV(),2)+":"+Base64.encodeToString(c.doFinal(data.getBytes("UTF-8")),2);
-    return getSharedPreferences("vault",0).edit().putString(name,sealed).commit();
-   }catch(Exception ex){return false;}
-  }
-  @JavascriptInterface public void erase(String name){getSharedPreferences("vault",0).edit().remove(name).apply();}
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
@@ -191,7 +176,7 @@ public final class MainActivity extends Activity {
    }
   });
   WebSettings s=web.getSettings();
-  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.10.3 (app.motodriver.lat)");
+  s.setUserAgentString(s.getUserAgentString()+" MotoDriver/0.10.4 (app.motodriver.lat)");
   s.setJavaScriptEnabled(true);
   s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false);

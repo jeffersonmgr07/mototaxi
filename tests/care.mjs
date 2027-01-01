@@ -59,7 +59,7 @@ assert.equal(get('defaultMoto').innerHTML,moto('Rojo'))
 assert.notEqual(moto('Rojo'),moto('Azul'))
 assert(!moto('<script>').includes('<script>'))
 operations(rpc,null,'')
-const section=get('carePanel').children[2]
+const section=get('carePanel').children.find(n=>n.find('Servicios múltiples'))
 section.open=true;section.ontoggle();await Promise.resolve()
 assert(section.all().some(n=>n.textContent.includes('S/ 7.00')))
 console.log('Emergency editor, reports, private recovery, avatar, replacement lock and group totals OK (mock DOM)')

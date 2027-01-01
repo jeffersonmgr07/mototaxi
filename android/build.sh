@@ -5,7 +5,7 @@ export PATH="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail
 echo "$sdk"; which apksigner d8 aapt
 mkdir -p out build/{res/drawable,java,dex}
 cp web/icon-192.png build/res/drawable/icon.png
-javac --release 8 -classpath "$sdk" -d build/java android/MainActivity.java android/TripGps.java android/DispatchAlerts.java
+javac --release 8 -classpath "$sdk" -d build/java android/MainActivity.java android/TripGps.java android/DispatchAlerts.java android/Session.java
 d8 --min-api 26 --lib "$sdk" --output build/dex build/java/pe/mototaxi/test/*.class
 umask 077
 store="$RUNNER_TEMP/motodriver.jks"
@@ -14,7 +14,7 @@ if [[ ${CHECK_ONLY:-} == yes ]]; then
  channel=ensayo099
  PASS=$(openssl rand -hex 24)
  export PASS
- keytool -genkeypair -alias pilot -keyalg RSA -keysize 3072 -validity 365 -keystore "$store" -storepass:env PASS -keypass:env PASS -dname "CN=MotoDriver 0.10.3 Ensayo"
+ keytool -genkeypair -alias pilot -keyalg RSA -keysize 3072 -validity 365 -keystore "$store" -storepass:env PASS -keypass:env PASS -dname "CN=MotoDriver 0.10.4 Ensayo"
 else
  channel=piloto
  : "${ANDROID_KEYSTORE_BASE64:?Missing signing key}" "${PASS:?Missing password}"
@@ -25,9 +25,10 @@ for role in passenger driver; do
  kind=dataSync; title=Pasajero; label="Moto Driver"
  if [ "$role" = driver ]; then kind=location; title=Conductor; label="Conductor Moto Driver"; java -Djava.awt.headless=true android/DriverIcon.java build/res/drawable/icon.png; fi
  cat >build/AndroidManifest.xml <<MANIFEST
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pe.mototaxi.$channel.$role" android:versionCode="22" android:versionName="0.10.3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pe.mototaxi.$channel.$role" android:versionCode="23" android:versionName="0.10.4">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
  <uses-permission android:name="android.permission.USE_BIOMETRIC"/>

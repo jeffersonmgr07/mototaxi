@@ -14,7 +14,8 @@ import org.json.*;
 // No credential or position is persisted. Android owns sound, DND and vibration.
 public final class DispatchAlerts extends Service implements LocationListener {
  static volatile boolean running,visible;
- static volatile String token;
+ static volatile boolean cancelled;
+ private String sid;
  private static final Set<String> sent=new LinkedHashSet<>();
  private String key;
  private boolean driver;
@@ -27,8 +28,36 @@ public final class DispatchAlerts extends Service implements LocationListener {
   return "["+l.getLatitude()+","+l.getLongitude()+","+l.getAccuracy()+","+age+"]";
  }
  private volatile boolean stopped;
- private long lastPresence=-18000;
+ private long lastPresence=-15000,watchStarted,lastRetry;
+ private volatile boolean lost;
+ private String status="";
+ private void status(String msg){
+  if(!driver||stopped||status.equals(msg))return;
+  status=msg;
+  Notification n=new Notification.Builder(this,"connected").setSmallIcon(android.R.drawable.ic_menu_mylocation)
+    .setContentTitle("MotoDriver · Conductor").setContentText(msg).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(this)).build();
+  try{getSystemService(NotificationManager.class).notify(94,n);}catch(SecurityException ignored){}
+ }
+ private void renewGps(){
+  if(manager==null||stopped||cancelled)return;
+  for(String provider:new String[]{"gps","network"}){
+   try{
+    if(!manager.getAllProviders().contains(provider))continue;
+    manager.requestLocationUpdates(provider,8000,0,this,Looper.getMainLooper());
+    Location last=manager.getLastKnownLocation(provider);
+    if(last!=null)onLocationChanged(last);
+   }catch(IllegalArgumentException|SecurityException unavailable){}
+  }
+ }
  private LocationManager manager;
+ private android.net.ConnectivityManager connectivity;
+ private final android.net.ConnectivityManager.NetworkCallback network=new android.net.ConnectivityManager.NetworkCallback(){
+  @Override public void onAvailable(android.net.Network n){
+   if(stopped||cancelled)return;
+   try{jobs.execute(()->{lastPresence=-15000;check();});}catch(RejectedExecutionException ignored){}
+  }
+  @Override public void onLost(android.net.Network n){status("Sin internet · Reconectando…");}
+ };
  private final ScheduledExecutorService jobs=Executors.newSingleThreadScheduledExecutor();
  public IBinder onBind(Intent i){return null;}
  private static PendingIntent open(Context c){
@@ -56,8 +85,8 @@ public final class DispatchAlerts extends Service implements LocationListener {
  }
  public int onStartCommand(Intent i,int flags,int startId){
   if(i==null){stopSelf();return START_NOT_STICKY;}
-  token=i.getStringExtra("jwt");key=i.getStringExtra("key");
-  if(running)return START_NOT_STICKY;
+  sid=i.getStringExtra("sid");key=i.getStringExtra("key");
+  if(running)return driver?START_REDELIVER_INTENT:START_NOT_STICKY;
   driver=getPackageName().endsWith("driver");
   NotificationManager nm=getSystemService(NotificationManager.class);
   nm.createNotificationChannel(new NotificationChannel("connected","Estado de conexión",NotificationManager.IMPORTANCE_LOW));
@@ -69,19 +98,17 @@ public final class DispatchAlerts extends Service implements LocationListener {
    startForeground(94,n);
    if(driver){
     manager=getSystemService(LocationManager.class);
-    for(String provider:new String[]{"gps","network"}){
-     try{
-      if(!manager.getAllProviders().contains(provider))continue;
-      manager.requestLocationUpdates(provider,8000,0,this);
-      Location last=manager.getLastKnownLocation(provider);
-      if(last!=null)onLocationChanged(last);
-     }catch(IllegalArgumentException|SecurityException unavailable){/* Try the other provider. */}
-    }
+    watchStarted=SystemClock.elapsedRealtime();
+    renewGps();
    }
    running=true;
+   if(driver){
+    connectivity=getSystemService(android.net.ConnectivityManager.class);
+    try{connectivity.registerDefaultNetworkCallback(network);}catch(RuntimeException ignored){connectivity=null;}
+   }
    jobs.scheduleWithFixedDelay(this::check,1,4,TimeUnit.SECONDS);
   }catch(RuntimeException e){stopSelf();}
-  return START_NOT_STICKY;
+  return driver?START_REDELIVER_INTENT:START_NOT_STICKY;
  }
  public void onLocationChanged(Location l){Location prev=fix;
   if(l.hasAccuracy()&&l.getAccuracy()<=150&&(prev==null||l.getElapsedRealtimeNanos()>prev.getElapsedRealtimeNanos()))fix=l;}
@@ -89,22 +116,38 @@ public final class DispatchAlerts extends Service implements LocationListener {
  public void onProviderEnabled(String p){}
  public void onStatusChanged(String p,int s,Bundle b){}
  private String rpc(String op,JSONObject data)throws Exception{
+  if(stopped||cancelled)throw new SecurityException();
+  String token=Session.access(this,sid,key);
+  if(stopped||cancelled)throw new SecurityException();
   HttpURLConnection c=(HttpURLConnection)new URL("https://efoymqtsceiouueiezxa.supabase.co/rest/v1/rpc/moto_market").openConnection();
   try{
    c.setRequestMethod("POST");c.setInstanceFollowRedirects(false);c.setDoOutput(true);c.setConnectTimeout(7000);c.setReadTimeout(7000);
    c.setRequestProperty("apikey",key);c.setRequestProperty("Authorization","Bearer "+token);c.setRequestProperty("Content-Type","application/json");
    try(OutputStream out=c.getOutputStream()){out.write(new JSONObject().put("op",op).put("data",data).toString().getBytes("UTF-8"));}
-   if(c.getResponseCode()==401||c.getResponseCode()==403){stopSelf();throw new IOException();}
+   if(c.getResponseCode()==401||c.getResponseCode()==403)throw new SecurityException();
    try(Scanner in=new Scanner(c.getInputStream(),"UTF-8")){return in.useDelimiter("\\A").next();}
   }finally{c.disconnect();}
  }
  private String price(int cents){return String.format(Locale.US,"S/ %.2f",cents/100.0);}
  private String leg(double km){return String.format(Locale.US,"%.1f km · %d min",km*1.3,Math.max(1,(int)Math.ceil(km*5.2)));}
  private void check(){
-  if(visible||stopped)return;
+  if(stopped||cancelled)return;
+  if(driver){
+   long now=SystemClock.elapsedRealtime();
+   if(recentLocation().isEmpty()&&now-watchStarted>30000){
+    if(now-lastRetry>15000){lastRetry=now;renewGps();}
+    status("Sin ubicación reciente. Revisa el GPS y la batería.");
+    if(!lost){lost=true;alert(this,"gps:"+now,"GPS sin actualizar","Activa la ubicación precisa y revisa la señal.");}
+   }else if(!recentLocation().isEmpty()){
+    lost=false;
+    if(visible)status("GPS activo · MotoDriver abierto");
+   }
+  }
+  if(visible)return;
   try{
    JSONArray rides=new JSONArray(rpc("tracking",new JSONObject()));
-   if(stopped)return;
+   if(stopped||cancelled)return;
+   if(driver&&!lost)status("En línea · GPS activo");
    boolean active=false;
    for(int j=0;j<rides.length();j++){
     JSONObject r=rides.getJSONObject(j);
@@ -121,8 +164,8 @@ public final class DispatchAlerts extends Service implements LocationListener {
     Location l=fix;
     if(l==null)return;
     long age=(SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos())/1000000L;
-    if(age<0||age>=60000)return;
-    if(SystemClock.elapsedRealtime()-lastPresence>=18000){
+    if(age<0||age>=30000)return;
+    if(SystemClock.elapsedRealtime()-lastPresence>=15000){
      rpc("presence",new JSONObject().put("lat",l.getLatitude()).put("lon",l.getLongitude()).put("age",age));
      lastPresence=SystemClock.elapsedRealtime();
     }
@@ -145,11 +188,15 @@ public final class DispatchAlerts extends Service implements LocationListener {
      alert(this,"bid:"+b.getString("id"),"Nueva oferta · "+price(b.getInt("price")),"Toca para revisar la propuesta");
     }
    }
-  }catch(Exception ignored){/* Retry on the next poll after a network interruption. */}
+  }catch(SecurityException denied){
+   if(!cancelled&&!stopped)alert(this,"auth:"+SystemClock.elapsedRealtime(),"Sesión no disponible","Abre MotoDriver para volver a conectarte.");
+   stopSelf();
+  }catch(Exception ignored){status("Reconectando · Revisa tu conexión a internet");}
  }
  @Override public void onTimeout(int startId,int type){stopSelf();}
  @Override public void onDestroy(){
-  stopped=true;running=false;fix=null;token=null;jobs.shutdownNow();
+  stopped=true;running=false;fix=null;jobs.shutdownNow();
+  if(connectivity!=null)try{connectivity.unregisterNetworkCallback(network);}catch(RuntimeException ignored){}
   if(manager!=null)manager.removeUpdates(this);
   super.onDestroy();
  }

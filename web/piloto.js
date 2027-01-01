@@ -192,7 +192,7 @@ function account(view){
  role(isDriver)
  el('onboard').hidden=!isDriver||!el('consent').checked||el('panel').dataset.enabled==='true'
  el('driver').open=isDriver
- if(view==='security'&&token)loadSafety()
+ if(view==='security'&&token){loadSafety();el('security').open=true}
  if(view==='review'&&!el('review').hidden)operations(rpc,api,url)
  if(view==='personal'&&token)profileMode()
  if(view==='personal'&&isDriver&&token)vehicle(rpc,api,()=>userId,moto).catch(()=>el('vehicleCard').textContent='Unidad no disponible. Vuelve a abrir tu perfil.')
@@ -202,7 +202,7 @@ function account(view){
  if(view==='academy')return el('academy').scrollIntoView()
  if(token){
   const target=view==='review'?'review':view==='market'?'panel':view==='personal'?'personal':view==='driver'&&el('active').hidden&&el('panel').dataset.enabled==='true'?'checkOffers':view==='driver'&&!el('onboard').hidden?'onboard':view==='security'?'security':!el('active').hidden?'active':'name'
-  el(target).scrollIntoView({block:target==='personal'?'start':'center'})
+  el(target).scrollIntoView({block:['personal','review','security'].includes(target)?'start':'center'})
  }
 }
 try{
