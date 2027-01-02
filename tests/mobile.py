@@ -434,7 +434,7 @@ with sync_playwright() as p:
  t.locator('#reason').fill('Prueba simulada')
  t.locator('#saveBiz').click()
  t.get_by_role('button',name='Aplicar cambios').click()
- t.get_by_text('Configuración guardada.',exact=True).first.wait_for()
+ t.locator('#bizStatus').filter(has_text='Configuración guardada.').wait_for()
  assert t.evaluate('window.bizSaved.bps')==1250
  assert not errors,errors
  print('Finance report, reconciliation and commercial configuration OK (mock)')
