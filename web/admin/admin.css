@@ -106,3 +106,25 @@ dialog::backdrop{background:#0c251e88}
 #personStatus{position:sticky;bottom:0;margin:0;color:#153e2d}
 @media(max-width:1050px){.directoryTools{grid-template-columns:1fr 1fr}#peopleCounts{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:620px){.directoryTools{grid-template-columns:1fr}.personGrid,#peopleCounts{grid-template-columns:1fr 1fr}}
+nav{overflow:auto;flex-shrink:0}
+#period,#totals,#commercial,.tier{display:grid;gap:14px}
+#period{max-width:none;grid-template-columns:1fr 1fr 2fr auto;align-items:end;margin-bottom:16px}
+#period label,#period input{margin:0;min-width:0}
+#totals{grid-template-columns:repeat(auto-fit,minmax(146px,1fr));margin-bottom:18px}
+#totals div,#commercial fieldset{background:white;border:1px solid #dce6e0;border-radius:14px;padding:17px;min-width:0}
+#totals strong{display:block;margin-top:7px;font-size:20px}
+#bookTabs button{background:#edf3ef;color:#1b4838}
+#bookTabs button[aria-pressed=true]{background:#124637;color:white}
+#matchState{margin:0;width:auto}
+#bookRows small{max-width:240px}
+#bookRows td:nth-child(n+4){white-space:nowrap;font-variant-numeric:tabular-nums}
+#commercial{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none;margin:18px 0}
+#commercial legend{font-size:18px;font-weight:bold}
+.tier{grid-template-columns:1fr 1fr auto auto;align-items:center;border-bottom:1px solid #dce6e0;margin:8px 0}
+.tier label{min-width:0;font-size:13px}
+.tier input{padding:9px}
+#estimate,#summaryBiz{display:block;border-radius:10px;background:#edf6e9;padding:14px;line-height:1.7}
+#businessTab{line-height:1.25}
+.mdPrompt p{white-space:pre-line}
+@media(max-width:1120px){#commercial{grid-template-columns:1fr}#period,.tier{grid-template-columns:1fr 1fr}nav{flex-shrink:0}}
+@media(max-width:940px){nav{height:auto;overflow:visible}}

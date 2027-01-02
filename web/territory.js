@@ -29,7 +29,7 @@ export function territory(api,run){
  }
  const report=async(op='stats',data={})=>{
   const payload=await api('/rest/v1/rpc/moto_market',{op,data})
-  fill($('rules'),payload.config)
+
   const box=$('metrics');box.replaceChildren()
   if(!payload.rows.length)box.textContent='Sin búsquedas registradas. Las tarifas se mantienen sin cambios.'
   for(const r of payload.rows){
@@ -46,12 +46,14 @@ export function territory(api,run){
   }
  }
  $('analytics').ontoggle=()=>{if($('analytics').open)run(()=>report())}
- $('rules').onsubmit=e=>{e.preventDefault();run(async()=>{await report('settings',Object.fromEntries(new FormData(e.target)));return 'Límites guardados.'})}
+ let discount=20
+ document.addEventListener('discountChanged',e=>{discount=e.detail;showRange();simulate()})
  function showRange(){
   const fare=$('verdeFare')
   $('verdeGuide').hidden=!$('sector').value.startsWith('Quebrada Verde')
-  const minimum=Math.ceil(Math.round(fare.valueAsNumber*100)*8/100)/10
-  $('verdeRange').textContent=(!fare.value||!fare.validity.valid)?'Ingresa un monto entre S/ 5 y S/ 6.':'Con 20 % de descuento, el pasajero puede ofrecer desde S/ '+minimum.toFixed(2)+'.'
+  if(discount==null){$('verdeRange').textContent='No se pudo verificar el descuento vigente.';return}
+  const minimum=Math.ceil(Math.round(fare.valueAsNumber*100)*(100-discount)/1000)/10
+  $('verdeRange').textContent=(!fare.value||!fare.validity.valid)?'Ingresa un monto entre S/ 5 y S/ 6.':'Con '+discount+' % de descuento, el pasajero puede ofrecer desde S/ '+minimum.toFixed(2)+'.'
  }
  $('sector').onchange=$('verdeFare').oninput=showRange
  showRange()
@@ -95,13 +97,14 @@ export function territory(api,run){
   const route=Object.fromEntries(new FormData($('pair'))),p=config?.price
   const dest=config?.areas?.find(a=>a.code===route.destination)
   const out=$('simulation'),k=+route.km
+  if(discount==null){out.textContent='No se pudo verificar el descuento vigente.';return}
   if(!p||!dest||!route.origin){out.textContent='Selecciona ambas zonas para simular.';return}
   if(dest.kind==='cerrada'||config.areas.some(a=>a.code===route.origin&&a.kind==='cerrada')){out.textContent='Hay una zona cerrada en esta ruta.';return}
   if(!route.fixed&&!route.km){out.textContent='Completa el precio fijo o los kilómetros.';return}
   if(route.km&&(k<=0||k>p.max_km)){out.textContent='Distancia fuera del límite configurado.';return}
   const raw=route.fixed?Math.round(+route.fixed*100):p.base+Math.max(0,Math.min(k,3)-p.included)*p.rate1+Math.max(0,Math.min(k,5)-3)*p.rate2+Math.max(0,k-5)*p.rate3
   const total=50*Math.ceil((Math.max(p.base,raw)+dest.extra-1e-7)/50)
-  out.textContent='Simulación por unidad · '+soles(total)+' · Oferta mínima '+soles(Math.ceil(total*.08)*10)+' · Incluye '+soles(dest.extra)+' de recargo. La cobertura depende de los puntos del viaje.'
+  out.textContent='Simulación por unidad · '+soles(total)+' · Oferta mínima '+soles(Math.ceil(total*(100-discount)/1000)*10)+' · Incluye '+soles(dest.extra)+' de recargo. La cobertura depende de los puntos del viaje.'
  }
  $('pair').oninput=simulate
  field('pair','destination').onchange=()=>{

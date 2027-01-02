@@ -22,25 +22,25 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Compilar ensayo 0.10.5 con identificadores separados
+      - name: Compilar ensayo 0.10.6 con identificadores separados
         if: github.event_name == 'push'
         run: CHECK_ONLY=yes bash android/build.sh
       - name: Conservar compilaciones para validación
         if: github.event_name == 'push' && github.ref == 'refs/heads/motodriver/online-0104'
         uses: actions/upload-artifact@v4
         with:
-          name: MotoDriver-0.10.5-ensayo
+          name: MotoDriver-0.10.6-ensayo
           path: out/
           retention-days: 7
           if-no-files-found: error
-      - name: Publicar una sola edición de ensayo 0.10.5
+      - name: Publicar una sola edición de ensayo 0.10.6
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=piloto-v0.10.5-ensayo
+          tag=piloto-v0.10.6-ensayo
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "MotoDriver 0.10.5 · Ensayo" --notes "Pasajero y conductor. Firma temporal e instalación separada. Evita instalar dos versiones del mismo rol para el retorno de Google. Antes de reinstalar, respalda datos locales. Mercado Pago procesa recargas reales solo en cuentas habilitadas. Desinstala el ensayo antes de pasar a la versión con firma permanente. Importa las direcciones antes de cambiar de instalación si la versión anterior lo permite."
+            gh release create "$tag" out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "MotoDriver 0.10.6 · Ensayo" --notes "Pasajero y conductor. Firma temporal e instalación separada. Evita instalar dos versiones del mismo rol para el retorno de Google. Antes de reinstalar, respalda datos locales. Mercado Pago procesa recargas reales solo en cuentas habilitadas. Desinstala el ensayo antes de pasar a la versión con firma permanente. Importa las direcciones antes de cambiar de instalación si la versión anterior lo permite."
           fi
           gh release view "$tag" --json assets --jq '.assets[] | [.name,.size,.url]'
           mkdir -p verify
@@ -57,4 +57,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create piloto-v0.10.5 out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "MotoDriver 0.10.5 · Android" --notes "Recargas con confirmación. Firma persistente. Desinstala el ensayo y 0.8 antes de la primera instalación. GPS durante el servicio con permisos activos."
+          gh release create piloto-v0.10.6 out/*.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "MotoDriver 0.10.6 · Android" --notes "Recargas con confirmación. Firma persistente. Desinstala el ensayo y 0.8 antes de la primera instalación. GPS durante el servicio con permisos activos."

@@ -16,7 +16,7 @@
 </main>
 <div id="desk" hidden>
 <nav><strong><img src="../icon-192.png" width="38" alt="">MotoDriver</strong><small>ADMINISTRACIÓN</small>
-<button id="live" aria-pressed="true">Mapa en vivo</button><button id="geo">Zonas y tarifas</button><button id="directory">Personas</button><button id="ops">Operaciones</button>
+<button id="live" aria-pressed="true">Mapa en vivo</button><button id="geo">Zonas y tarifas</button><button id="directory">Personas</button><button id="financeTab">Finanzas</button><button id="businessTab">Configuración comercial</button><button id="ops">Operaciones</button>
 <button id="logout">Cerrar sesión</button></nav>
 <main id="work"><header><h1 id="heading">Mapa de flota</h1><span id="stamp">Sincronizando…</span></header>
 <section id="monitor">
@@ -68,6 +68,39 @@
 <label>Por km adicional<input name="rate3" required type="number" step=".01" min="0" max="30"></label>
 <label>Distancia máxima en km<input name="max_km" min="1" step=".1" required type="number" max="20"></label><button>Guardar tarifas</button></form>
 </section></div></section>
+<section hidden id="finance">
+<form id="period"><label>Desde<input type="date" required id="first"></label><label>Hasta<input type="date" required id="last"></label>
+<label>Buscar<input type="search" maxlength="100" id="reference" placeholder="Placa, nombre o referencia"></label><button>Consultar</button></form>
+<div id="totals"></div>
+<section class="directoryBox">
+<div class="geoBar" id="bookTabs"><button data-book="orders">Recargas</button><button data-book="fees">Comisiones</button><button data-book="ledger">Movimientos</button><button data-book="checks">Conciliación</button>
+<select aria-label="Estado de conciliación" id="matchState"><option value="">Todos los estados</option><option value="ok">Coincide</option><option value="pending">Sin confirmar</option><option value="difference">Diferencia</option><option value="orphan">Sin respaldo</option></select>
+</div>
+<p id="bookHelp"></p><p id="bookStatus" role="status"></p>
+<div class="roster"><table><thead id="bookHead"></thead><tbody id="bookRows"></tbody></table></div>
+<footer><button class="alt" id="prevBook">Anterior</button><button class="alt" id="nextBook">Siguiente</button></footer>
+</section></section>
+<section hidden id="business">
+<p id="bizStatus" role="status"></p><button class="alt" id="reloadBiz">Consultar valores vigentes</button>
+<form id="commercial" hidden>
+<fieldset><legend>Comisión y bienvenida</legend>
+<label>Comisión por viaje (%)<input required name="bps" type="number" min="1" max="30" step=".01"></label>
+<label>Bono de bienvenida (S/)<input required name="gift" type="number" min="0" max="100" step=".01"></label>
+<p>El porcentaje se fija al crear cada servicio. El bono se acredita una sola vez por identidad. Usa cero para pausar los nuevos reclamos.</p></fieldset>
+<fieldset><legend>Negociación</legend>
+<label>Búsqueda (segundos)<input name="search" required type="number" min="30" max="600"></label>
+<label>Oferta (segundos)<input name="bid" required type="number" min="15" max="120"></label>
+<label>Descuento máximo del pasajero (%)<input name="discount" required type="number" min="0" max="20"></label>
+<p>Los límites aplican a nuevas solicitudes y ofertas. El precio mínimo se redondea hacia arriba a S/ 0.10.</p></fieldset>
+<fieldset><legend>Promociones de recarga</legend><p>Se aplica solo el tramo activo con el mayor mínimo alcanzado al crear la orden.</p>
+<div id="tiers"></div><button id="newTier" class="alt" type="button">Añadir promoción</button>
+<label>Simular una recarga de (S/)<input type="number" id="example" min="10" max="500" step=".01" value="50"></label><output id="estimate"></output></fieldset>
+<fieldset><legend>Aplicar cambios</legend><div id="summaryBiz"></div>
+<label>Motivo del cambio<textarea id="reason" required minlength="5" maxlength="250"></textarea></label>
+<button id="saveBiz">Revisar y guardar</button></fieldset>
+</form>
+<details><summary>Historial de cambios comerciales</summary><div id="bizHistory"></div></details>
+</section>
 <section id="people" hidden>
 <div id="peopleCounts"></div>
 <section class="directoryBox">
@@ -94,12 +127,7 @@
 <button>Registrar observación de campo</button></form>
 <div id="references"></div></details>
 <details id="analytics"><summary>Inteligencia tarifaria</summary><h2>Últimos 30 días</h2>
-<div id="metrics"></div><form id="rules">
-<label hidden>Descuento máximo (%)<input name="down_pct" type="number" required min="0" max="20"></label>
-<label hidden>Aumento máximo (%)<input name="up_pct" type="number" required min="0" max="50"></label>
-<label>Búsqueda (segundos)<input name="search_sec" type="number" required min="30" max="600"></label>
-<label>Propuesta (segundos)<input name="bid_sec" type="number" required min="15" max="120"></label>
-<button>Guardar límites</button></form></details>
+<div id="metrics"></div><p>Edita los tiempos y porcentajes en Configuración comercial.</p></details>
 <details id="fleet"><summary>Vehículos y permisos</summary>
 <p>Elige un modelo para editarlo. Un nombre nuevo crea otra ficha.</p>
 <div id="modelList"></div>

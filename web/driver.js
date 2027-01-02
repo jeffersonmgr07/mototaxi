@@ -194,20 +194,23 @@ export function workspace(api,run,refresh,money,address,labels,uid,home){
  document.getElementById('topUp').onclick=()=>open('topUp')
  let prompted=''
  async function welcome(){
-  if(prompted===uid()||modal.open||!(await rpc('welcome')).pending)return
+  if(prompted===uid()||modal.open)return
+  const offer=await rpc('welcome')
+  if(!offer.pending||modal.open||prompted===uid())return
   prompted=uid()
   const d=put('dialog','',document.body);d.className='mdDialog gift'
   put('div','🎁',d).className='present'
-  put('h2','¡Tienes S/ 10.00 de bono de bienvenida!',d)
+  put('h2','¡Tienes '+money(offer.amount??1000)+' de bono de bienvenida!',d)
   const claim=put('button','Reclamar bono',d),cancel=put('button','Cancelar',d)
   cancel.className='alt';cancel.onclick=()=>d.close()
   d.onclose=()=>d.remove()
   claim.onclick=async()=>{
    claim.disabled=true
    try{
-    const result=await rpc('claim')
+    const result=await rpc('claim',{expected:offer.amount??1000})
+    if(result.changed)prompted=''
     d.replaceChildren()
-    put('h2',result.credited?'¡Se agregaron S/ 10.00 a tu saldo disponible!':'Ya reclamaste el bono',d)
+    put('h2',result.credited?'¡Se agregaron '+money(result.credited)+' a tu saldo disponible!':result.changed?'El bono cambió. Vuelve a consultar.':result.paused?'El bono está pausado':'Ya reclamaste el bono',d)
     put('button','Listo',d).onclick=()=>d.close()
     if(result.credited&&!matchMedia('(prefers-reduced-motion: reduce)').matches)for(let i=0;i<50;i++){
      const bit=put('i','',d);bit.style.background=['#ffca43','#69ca88','#ff796e','#58abed'][i%4]

@@ -352,7 +352,12 @@ with sync_playwright() as p:
  errors=[]
  t.on('pageerror',lambda e:errors.append(str(e)))
  t.route('https://**',lambda r:r.abort())
- t.route('**/session.js',lambda r:r.fulfill(content_type='text/javascript',body="""export const auth={initialize:async()=>({}),getSession:async()=>({session:{}}),onAuthStateChange:()=>{}},checked=r=>r,call=async()=>({staff:true,admin:true}),callback='',url='',loadPeople=()=>{},request=async (path,payload)=>path.endsWith('moto_people')?mockPeople(payload.data):path.endsWith('territory')?mockZones(payload):path.endsWith('console_access')?{staff:true,admin:true}:path.endsWith('map')?{at:new Date(),units:['available','started','disabled','offline','stale','accepted','arrived'].map((state,i)=>({plate:'TEST00'+i,state,model:'Torito',seats:3,...(i<2&&!window.stale?{lat:-12.23,lon:-76.86,age:1,remaining:50}:{})}))}:{at:new Date(),changes:[],online:1,fees:0,paid:0}
+ t.route('**/session.js',lambda r:r.fulfill(content_type='text/javascript',body="""export const auth={initialize:async()=>({}),getSession:async()=>({session:{}}),onAuthStateChange:()=>{}},checked=r=>r,call=async()=>({staff:true,admin:true}),callback='',url='',loadPeople=()=>{},request=async (path,payload)=>path.endsWith('moto_finance')?finance:path.endsWith('moto_business')?mockConfig(payload.data):path.endsWith('moto_people')?mockPeople(payload.data):path.endsWith('territory')?mockZones(payload):path.endsWith('console_access')?{staff:true,admin:true}:path.endsWith('map')?{at:new Date(),units:['available','started','disabled','offline','stale','accepted','arrived'].map((state,i)=>({plate:'TEST00'+i,state,model:'Torito',seats:3,...(i<2&&!window.stale?{lat:-12.23,lon:-76.86,age:1,remaining:50}:{})}))}:{at:new Date(),changes:[],online:1,fees:0,paid:0}
+ const finance={total:1,paid:1000,extra:200,welcome:0,fees:0,differences:0,pending:0,rows:[{ts:new Date(),kind:'orders',event:'mp_recharge',state:'ok',paid:true,plate:'XYZ123',name:'Demo',ref:'test-order',amount:1000,bonus:200,posted:1200}]}
+ function mockConfig(data){
+  if(data.config)window.bizSaved=data.config
+  return {config:window.bizSaved||{revision:1,gift:1000,bps:1000,search:120,bid:15,discount:20,rules:[{minimum:3000,percent:50,enabled:false}]},history:[]}
+ }
  const person={name:'Demo Uno',id:'demo',state:'active',driver:'approved',plate:'XYZ123',metrics:{driven:3,live:0,taken:2,cancelled:0},verification:'verified',pilot:true,version:[1]}
  function mockPeople(d){
   if(d.action){if(d.action!=='suspended'||d.note!=='Prueba local'||d.version[0]!==1)throw Error();person.state=d.action;return {result:d.action}}
@@ -417,4 +422,20 @@ with sync_playwright() as p:
  t.locator('#live').click()
  assert not errors,errors
  print('People search, detail and suspension OK (mock)')
+ t.locator('#financeTab').click()
+ t.locator('#bookRows tr').first.wait_for()
+ assert '12.00' in t.locator('#bookRows').inner_text()
+ t.locator('[data-book=checks]').click()
+ assert 'Coincide' in t.locator('#bookRows').inner_text()
+ t.locator('#businessTab').click()
+ t.locator('#commercial [name=bps]').fill('12.5')
+ t.locator('.tier input[type=checkbox]').check()
+ assert '75.00' in t.locator('#estimate').inner_text()
+ t.locator('#reason').fill('Prueba simulada')
+ t.locator('#saveBiz').click()
+ t.get_by_role('button',name='Aplicar cambios').click()
+ t.get_by_text('Configuración guardada.',exact=True).first.wait_for()
+ assert t.evaluate('window.bizSaved.bps')==1250
+ assert not errors,errors
+ print('Finance report, reconciliation and commercial configuration OK (mock)')
  b.close()
