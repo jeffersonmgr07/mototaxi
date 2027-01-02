@@ -40,6 +40,11 @@ begin
  insert into moto.rides(passenger,pickup,destination,fare) values(rider,'Test1','Test2',400);
  assert exists(select from moto.rides where passenger=rider and fee=50 and bps=1250);
  perform set_config('request.jwt.claim.sub',u::text,true);
+ insert into moto.support(ride,author,kind,category,description) select id,rider,'incident','test','demo' from moto.rides where passenger=rider;
+ update moto.support set state='Resuelto',log=log||jsonb_build_object('actor',u,'at',now(),'state','Resuelto','note','Caso simulado') where author=rider;
+ assert public.moto_reports(jsonb_build_object('book','audit','from',d,'to',d,'module','support'))#>>'{rows,0,action}'='Resuelto';
+ assert public.moto_reports(jsonb_build_object('book','audit','from',d,'to',d,'module','commercial'))#>>'{rows,0,detail,after,bps}'='1250';
+ assert public.moto_reports(jsonb_build_object('book','orders','format','csv','from',d,'to',d,'q','XYZ123'))#>>'{rows,0,posted}'='1250';
  rep:=public.moto_finance(jsonb_build_object('from',d,'to',d,'tab','checks','q','XYZ123'));
  assert rep->>'paid'='1000' and rep->>'extra'='250' and rep->>'welcome'='1250' and rep#>>'{rows,0,state}'='ok';
  insert into moto.entries(driver,event,identity_ref,promo,held) values(driver_id,'mp_recharge',gen_random_uuid(),1000,0);

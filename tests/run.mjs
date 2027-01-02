@@ -90,6 +90,8 @@ try {
  await db.exec(readFileSync("tests/console.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20270101202900_finance.sql","utf8"))
  await db.exec(readFileSync("supabase/postgis/20270101203000_business.sql","utf8"))
+ await db.exec(readFileSync("supabase/postgis/20270102090000_audit_reports.sql","utf8"))
+ await db.exec(readFileSync("tests/audit.sql","utf8"))
  await db.exec(readFileSync("tests/business.sql","utf8"))
  await db.exec(readFileSync("tests/group-live.sql","utf8"))
 } catch(e){console.error(e.message,e.where,e.position);process.exitCode=1} finally {await db.close()}

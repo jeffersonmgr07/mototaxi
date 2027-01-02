@@ -128,3 +128,22 @@ nav{overflow:auto;flex-shrink:0}
 .mdPrompt p{white-space:pre-line}
 @media(max-width:1120px){#commercial{grid-template-columns:1fr}#period,.tier{grid-template-columns:1fr 1fr}nav{flex-shrink:0}}
 @media(max-width:940px){nav{height:auto;overflow:visible}}
+#reportForm{display:grid;grid-template-columns:2fr 1.2fr 1.2fr;gap:12px;max-width:none;align-items:end;margin-bottom:20px}
+#reportForm label,#reportForm input,#reportForm select{margin:0;min-width:0}
+.reportBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#reportCount{margin-right:auto;font-size:17px}
+#auditPanel button:disabled{opacity:.55}
+#reportRows td{min-width:88px;max-width:275px;overflow-wrap:anywhere}
+#reportRows details{min-width:155px;margin:0;padding:10px}
+#reportRows p{white-space:pre-line}
+#paperReport{display:none}
+@media(max-width:850px){#reportForm{grid-template-columns:1fr 1fr}}
+@media print{
+ @page{size:landscape;margin:10mm}
+ body.printing{background:white;color:black}
+ body.printing>*:not(#paperReport){display:none!important}
+ body.printing #paperReport{display:block;font-size:9pt}
+ #paperReport table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8pt}
+ #paperReport td,#paperReport th{border:1px solid #999;vertical-align:top;text-align:left;padding:4px;overflow-wrap:anywhere;white-space:pre-line}
+ #paperReport tr{break-inside:avoid}
+}

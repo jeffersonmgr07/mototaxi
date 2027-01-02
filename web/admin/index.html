@@ -16,7 +16,7 @@
 </main>
 <div id="desk" hidden>
 <nav><strong><img src="../icon-192.png" width="38" alt="">MotoDriver</strong><small>ADMINISTRACIÓN</small>
-<button id="live" aria-pressed="true">Mapa en vivo</button><button id="geo">Zonas y tarifas</button><button id="directory">Personas</button><button id="financeTab">Finanzas</button><button id="businessTab">Configuración comercial</button><button id="ops">Operaciones</button>
+<button id="live" aria-pressed="true">Mapa en vivo</button><button id="geo">Zonas y tarifas</button><button id="directory">Personas</button><button id="financeTab">Finanzas</button><button id="businessTab">Configuración comercial</button><button id="ops">Operaciones</button><button id="auditTab">Auditoría y reportes</button>
 <button id="logout">Cerrar sesión</button></nav>
 <main id="work"><header><h1 id="heading">Mapa de flota</h1><span id="stamp">Sincronizando…</span></header>
 <section id="monitor">
@@ -68,6 +68,20 @@
 <label>Por km adicional<input name="rate3" required type="number" step=".01" min="0" max="30"></label>
 <label>Distancia máxima en km<input name="max_km" min="1" step=".1" required type="number" max="20"></label><button>Guardar tarifas</button></form>
 </section></div></section>
+<section id="auditPanel" hidden>
+<form id="reportForm">
+<label>Reporte<select id="reportType"><option value="audit">Auditoría administrativa</option><option value="rides">Viajes por unidad</option><option value="orders">Recargas</option><option value="fees">Comisiones</option><option value="ledger">Movimientos</option><option value="checks">Conciliación</option></select></label>
+<label>Desde<input required type="date" id="reportFrom"></label><label>Hasta<input required type="date" id="reportTo"></label>
+<label id="scopeLabel">Módulo<select id="reportScope"></select></label>
+<label>Buscar<input id="reportQ" type="search" maxlength="100"></label>
+<button>Consultar</button></form>
+<section class="directoryBox">
+<div class="reportBar"><strong id="reportCount"></strong><button id="reportCsv">Descargar CSV</button><button id="reportPdf" class="alt">Imprimir / Guardar PDF</button></div>
+<p id="reportHint"></p><p role="status" id="reportStatus"></p>
+<div class="roster"><table><thead id="reportHead"></thead><tbody id="reportRows"></tbody></table></div>
+<footer><button id="reportBack" class="alt">Anterior</button><button id="reportNext" class="alt">Siguiente</button></footer>
+<small>Hora de Lima · Hasta 366 días y 5 000 filas por archivo. Cada exportación se registra.</small></section>
+</section>
 <section hidden id="finance">
 <form id="period"><label>Desde<input type="date" required id="first"></label><label>Hasta<input type="date" required id="last"></label>
 <label>Buscar<input type="search" maxlength="100" id="reference" placeholder="Placa, nombre o referencia"></label><button>Consultar</button></form>

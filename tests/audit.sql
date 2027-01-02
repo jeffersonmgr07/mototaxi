@@ -1,0 +1,31 @@
+begin;
+do $$
+declare u uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); d date:=(now() at time zone 'America/Lima')::date;
+ f jsonb:=jsonb_build_object('book','audit','from',d,'to',d); r jsonb;
+begin
+ insert into auth.users(id,email,email_confirmed_at) values(u,'reports@example.invalid',now());
+ insert into auth.sessions values(s,u,now());
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('session_id',s,'aal','aal2')::text,true);
+ begin perform public.moto_reports(f);raise exception 'role bypass';exception when insufficient_privilege then null;end;
+ update public.profiles set role='admin' where user_id=u;
+ perform set_config('request.jwt.claims',jsonb_build_object('session_id',s,'aal','aal1')::text,true);
+ begin perform public.moto_reports(f);raise exception 'mfa bypass';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claims',jsonb_build_object('session_id',s,'aal','aal2')::text,true);
+ assert not has_function_privilege('anon','public.moto_reports(jsonb)','execute');
+ assert not has_function_privilege('authenticated','moto_internal.finance(jsonb,integer)','execute');
+ insert into moto.edits(actor,payload) select u,'{"op":"area","data":{"code":"Quebrada Verde","geometry":"exclude"}}' from generate_series(1,35);
+ set local role authenticated;
+ perform public.moto_record_open();
+ r:=public.moto_reports(f||'{"q":"quebrada","module":"zones"}');
+ assert r->>'total'='35' and jsonb_array_length(r->'rows')=30;
+ r:=public.moto_reports(f||'{"offset":30,"format":"csv","module":"zones"}');
+ assert jsonb_array_length(r->'rows')=35 and r::text not like '%exclude%';
+ assert public.moto_reports(f||'{"module":"exports"}')#>>'{rows,0,detail,rows}'='35';
+ perform public.moto_reports(f||'{"book":"rides"}');
+ perform public.moto_reports(f||'{"book":"orders","format":"print"}');
+ reset role;
+ begin delete from moto.admin_events where actor=u;exception when others then null;end;
+ assert exists(select from moto.admin_events where actor=u);
+end$$;
+rollback;

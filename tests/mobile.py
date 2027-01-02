@@ -352,7 +352,12 @@ with sync_playwright() as p:
  errors=[]
  t.on('pageerror',lambda e:errors.append(str(e)))
  t.route('https://**',lambda r:r.abort())
- t.route('**/session.js',lambda r:r.fulfill(content_type='text/javascript',body="""export const auth={initialize:async()=>({}),getSession:async()=>({session:{}}),onAuthStateChange:()=>{}},checked=r=>r,call=async()=>({staff:true,admin:true}),callback='',url='',loadPeople=()=>{},request=async (path,payload)=>path.endsWith('moto_finance')?finance:path.endsWith('moto_business')?mockConfig(payload.data):path.endsWith('moto_people')?mockPeople(payload.data):path.endsWith('territory')?mockZones(payload):path.endsWith('console_access')?{staff:true,admin:true}:path.endsWith('map')?{at:new Date(),units:['available','started','disabled','offline','stale','accepted','arrived'].map((state,i)=>({plate:'TEST00'+i,state,model:'Torito',seats:3,...(i<2&&!window.stale?{lat:-12.23,lon:-76.86,age:1,remaining:50}:{})}))}:{at:new Date(),changes:[],online:1,fees:0,paid:0}
+ t.route('**/session.js',lambda r:r.fulfill(content_type='text/javascript',body="""export const auth={initialize:async()=>({}),getSession:async()=>({session:{}}),onAuthStateChange:()=>{}},checked=r=>r,call=async()=>({staff:true,admin:true}),callback='',url='',loadPeople=()=>{},request=async (path,payload)=>path.endsWith('moto_reports')?mockReports(payload.data):path.endsWith('moto_finance')?finance:path.endsWith('moto_business')?mockConfig(payload.data):path.endsWith('moto_people')?mockPeople(payload.data):path.endsWith('territory')?mockZones(payload):path.endsWith('console_access')?{staff:true,admin:true}:path.endsWith('map')?{at:new Date(),units:['available','started','disabled','offline','stale','accepted','arrived'].map((state,i)=>({plate:'TEST00'+i,state,model:'Torito',seats:3,...(i<2&&!window.stale?{lat:-12.23,lon:-76.86,age:1,remaining:50}:{})}))}:{at:new Date(),changes:[],online:1,fees:0,paid:0}
+ function mockReports(data){
+  if(data.book==='orders')return finance
+  const rows=Array.from({length:33},(_,i)=>({key:'E'+i,name:'Demo',module:'people',note:'=TEST(); "ejemplo"',ts:new Date(),action:'verified',detail:{before:'pending',after:'verified'}}))
+  return {rows:data.format==='screen'?rows.slice(data.offset,data.offset+30):rows,total:rows.length}
+ }
  const finance={total:1,paid:1000,extra:200,welcome:0,fees:0,differences:0,pending:0,rows:[{ts:new Date(),kind:'orders',event:'mp_recharge',state:'ok',paid:true,plate:'XYZ123',name:'Demo',ref:'test-order',amount:1000,bonus:200,posted:1200}]}
  function mockConfig(data){
   if(data.config)window.bizSaved=data.config
@@ -438,4 +443,20 @@ with sync_playwright() as p:
  assert t.evaluate('window.bizSaved.bps')==1250
  assert not errors,errors
  print('Finance report, reconciliation and commercial configuration OK (mock)')
+ t.locator('#auditTab').click()
+ t.locator('#reportNext').click()
+ assert t.locator('#reportRows tr').count()==3
+ with t.expect_download() as export:
+  t.locator('#reportCsv').click()
+ import csv
+ with open(export.value.path(),encoding='utf-8-sig',newline='') as f:
+  report=list(csv.reader(f,delimiter=';'))
+ assert len(report)==34 and report[-1][1]=='E32' and report[1][6].startswith("'=")
+ t.evaluate("window.print=()=>{window.printed=document.querySelectorAll('#paperReport tbody tr').length}")
+ t.locator('#reportPdf').click()
+ t.wait_for_function('window.printed===33')
+ t.locator('#reportType').select_option('orders')
+ assert '12.00' in t.locator('#reportRows').inner_text()
+ assert not errors,errors
+ print('Audit pagination, CSV escaping, full export, print and finance OK (mock)')
  b.close()
